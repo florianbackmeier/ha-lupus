@@ -32,6 +32,7 @@ MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])"
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 URL_CREDENTIALS = re.compile(r"(?P<scheme>[A-Za-z][\w+.-]*://)[^/\s:@\"]+:[^/\s@\"]*@")
 PHONE = re.compile(r"\+\d{8,}")
+PLACEHOLDER_NAME = re.compile(r"Device \d+")
 PHONE_PLACEHOLDER = re.compile(r"\+49000000\d{3}(?!\d)")
 JSON_STRING_VALUE = re.compile(
     r'(?P<key>"(?P<name>[^"\\]+)"\s*:\s*")(?P<value>(?:[^"\\]|\\.)*)"'
@@ -101,7 +102,11 @@ class Redactor:
     def _by_key(self, match: re.Match[str]) -> str:
         name = match["name"].lower()
         value = match["value"]
-        if value == "" or value in self._placeholders:
+        if (
+            value == ""
+            or value in self._placeholders
+            or PLACEHOLDER_NAME.fullmatch(value)
+        ):
             return match[0]
         if name in _NAME_KEYS:
             replacement = self._placeholder("name", value, "Device {n}")

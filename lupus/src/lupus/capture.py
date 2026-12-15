@@ -21,7 +21,7 @@ from typing import Any
 import aiohttp
 
 from .client import LupusClient, RawResponse, clean_json_text
-from .exceptions import LupusError
+from .exceptions import LupusConnectionError, LupusError
 from .redaction import Redactor
 
 _LIST_ENDPOINTS: tuple[tuple[str, tuple[str, ...], Mapping[str, str | int]], ...] = (
@@ -64,10 +64,15 @@ class CaptureError(Exception):
 
 async def _read(
     client: LupusClient, method: str, endpoint: str, form: Mapping[str, str | int]
-) -> RawResponse:
+) -> RawResponse | None:
     if endpoint not in READ_ONLY_ENDPOINTS:
         raise CaptureError(f"{endpoint} is not a read-only endpoint")
-    return await client.request_raw(method, endpoint, form or None, check_status=False)
+    try:
+        return await client.request_raw(
+            method, endpoint, form or None, check_status=False
+        )
+    except LupusConnectionError:
+        return None
 
 
 def _rows(raw: bytes, key: str) -> list[dict[str, Any]]:
@@ -128,7 +133,7 @@ async def run_capture(
     redactor first, so file names and contents carry ``dev-N`` only. Returns the folder.
     """
     clock = timer or time.perf_counter
-    status: dict[str, int] = {}
+    status: dict[str, int | str] = {}
     methods: dict[str, str] = {}
     latency: dict[str, list[float]] = {}
     bodies: dict[str, bytes] = {}
@@ -142,14 +147,15 @@ async def run_capture(
                 started = clock()
                 response = await _read(client, method, endpoint, form)
                 timings.append(round((clock() - started) * 1000, 1))
-            assert response is not None  # noqa: S101
             if client.token:
                 redactor.add_secret(client.token)
-            status[stem], latency[stem], methods[stem] = (
-                response.status,
-                timings,
-                method,
-            )
+            latency[stem], methods[stem] = timings, method
+            if response is None:
+                if stem == "panelCondGet":
+                    raise CaptureError("the panel could not be reached")
+                status[stem] = "error"
+                break
+            status[stem] = response.status
             if 200 <= response.status < 300:
                 bodies[stem] = response.body
                 break
@@ -162,8 +168,9 @@ async def run_capture(
                 continue
             stem = f"{name}__{placeholders[raw]}"
             response = await _read(client, "POST", f"/action/{name}", {"id": raw})
-            status[stem], methods[stem] = response.status, "POST"
-            if 200 <= response.status < 300:
+            methods[stem] = "POST"
+            status[stem] = "error" if response is None else response.status
+            if response is not None and 200 <= response.status < 300:
                 bodies[stem] = response.body
 
     probes = (
@@ -171,13 +178,15 @@ async def run_capture(
         ("probe_bad_token", {"token_override": "invalid"}),
     )
     for stem, options in probes:
-        response = await client.request_raw(
-            "GET",
-            "/action/panelCondGet",
-            check_status=False,
-            **options,
-        )
-        status[stem], methods[stem] = response.status, "GET"
+        methods[stem] = "GET"
+        try:
+            response = await client.request_raw(
+                "GET", "/action/panelCondGet", check_status=False, **options
+            )
+        except LupusConnectionError:
+            status[stem] = "error"
+            continue
+        status[stem] = response.status
         bodies[stem] = response.body
 
     redacted: dict[str, bytes] = {}

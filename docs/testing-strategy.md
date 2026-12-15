@@ -59,9 +59,20 @@ never be armed, disarmed or switched by an automated run unless that is explicit
   `scripts/run-ha.sh` and manual testing.
 - The integration test suite uses it through a fixture. Tests do not mock the integration's
   internals; they drive HA and assert states (HA guideline "test through Home Assistant").
-- `pytest-homeassistant` blocks sockets and fails on lingering tasks. The Phase 0 harness
-  spike decides between a real localhost server (with the needed socket allowance and
-  teardown) and an in-process transport. Record the outcome here.
+- **Harness spike result (Phase 0, `pytest-homeassistant==2026.12.2`, Python 3.14.2):** a
+  real localhost FakePanel works inside the HA harness; no in-process transport is needed.
+  - `pytest-homeassistant` disables sockets for every test, so tests that start FakePanel or
+    talk to it need the `socket_enabled` fixture (the `fake_panel` fixture in
+    `tests/conftest.py` requests it; `allow_hosts` is not needed for `127.0.0.1`).
+  - `enable_custom_integrations` is needed for `custom_components/lupus` (autouse fixture).
+  - `async_get_clientsession(hass, ...)` works against the localhost server unchanged.
+  - FakePanel is started and stopped in a fixture, before `hass` tears down. No
+    `expected_lingering_tasks` / `expected_lingering_timers` were needed; entries that end in
+    `SETUP_RETRY` are unloaded explicitly.
+- **Library tests run without the HA plugin** (`-p no:pytest_homeassistant` in
+  `lupus/pyproject.toml`), because both packages share one environment and the plugin blocks
+  sockets. `aioresponses` is not used: its last release (0.7.9) cannot build responses with
+  aiohttp 3.14. Transport faults are produced by real localhost servers and FakePanel knobs.
 
 ## 4. Integration test checklist (each item is a test or a parametrized case)
 

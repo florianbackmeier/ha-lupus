@@ -95,8 +95,24 @@ no `lupus` integration) and D-3 (PyPI name `lupus`, import `lupus`, folder `lupu
 `lupus-vX.Y.Z`), and D-10 as answered. The GitHub repo is `ha-lupus`. Read `aiolupusec` in
 D-1/D-14 and `lupusec_xt` in D-2 as the new names. ⚠ VERIFY the PyPI name at the first upload.
 
+## D-16 — Phase 0 working decisions (accepted)
+- **Fixture ids and names are redacted** (`dev-N`, `Device N`); the real id format is therefore
+  not preserved in fixtures. ⚠ VERIFY that no parser rule depends on the id format.
+- **Capture CLI is read-only by construction:** it only calls endpoints in
+  `lupus.capture.READ_ONLY_ENDPOINTS` and has no write flags. `--allow-write` (PLAN task 11)
+  is added after the owner's read capture shows the row fields it needs.
+- **`systemGet` and `recordListGet`:** method unknown, so the capture tries GET, then POST with
+  an empty body (both read state by name). Recorded per endpoint in `meta.json`.
+- **Panel unique ID** is undecided until `systemGet` has been captured (API reference §8 items
+  4 and 5). The Phase 0 config flow therefore sets none; Phase 3 adds it with the duplicate
+  check and reauth.
+- **`LupusResponseError.status`** carries the HTTP status (needed for overload detection).
+- **Integration uses `probatio`** (`import probatio`), as core does since 2026.9.
+- **Dev tooling:** `aioresponses` dropped (incompatible with aiohttp 3.14); library tests run
+  with `-p no:pytest_homeassistant`.
+
 ## Open questions for the owner
-Q2 and Q3 before Phase 0 task 3 (Q7, repo names, is answered in D-15). The rest before Phase 1 ends.
+Q2 and Q3 are still open and block Phase 0 task 11 (write capture); Q7 is answered in D-15 (owner login `florianbackmeier`, used as codeowner). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
    capture answers this automatically.)
 2. Is area 2 in use?
