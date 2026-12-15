@@ -125,7 +125,7 @@ class LupusClient:
                 status = response.status
         except TimeoutError as err:
             raise LupusTimeoutError(f"Timeout calling {endpoint}") from err
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, OSError) as err:
             raise LupusConnectionError(
                 f"Cannot reach the panel: {type(err).__name__}"
             ) from err
