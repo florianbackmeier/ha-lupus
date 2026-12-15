@@ -1,12 +1,18 @@
 """An HTTP fake of the panel (testing-strategy §3). Read endpoints only in Phase 0."""
 
-from __future__ import annotations
-
+import asyncio
+import base64
+import json
+import secrets
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from aiohttp import web
+
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 DEFAULT_FIXTURE = "synthetic_xt2"
+_OWN_ENDPOINTS = frozenset({"tokenGet", "logout"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,26 +50,114 @@ class FakePanel:
 
     fixture: str = DEFAULT_FIXTURE
     username: str = "user"
-    password: str = "pass"
+    password: str = "pass"  # noqa: S105
     token_ttl: float | None = None
     latency: float = 0.0
     concurrent_request_error: bool = False
     request_log: list[LoggedRequest] = field(default_factory=list)
     max_concurrent: int = 0
+    _runner: web.AppRunner | None = field(default=None, init=False, repr=False)
+    _host: str = field(default="127.0.0.1", init=False, repr=False)
+    _port: int = field(default=0, init=False, repr=False)
+    _tokens: dict[str, float] = field(default_factory=dict, init=False, repr=False)
+    _failures: list[int] = field(default_factory=list, init=False, repr=False)
+    _in_flight: int = field(default=0, init=False, repr=False)
+    _files: dict[str, bytes] = field(default_factory=dict, init=False, repr=False)
+
+    def _load_fixture(self) -> None:
+        folder = Path(self.fixture)
+        if not folder.is_dir():
+            folder = FIXTURES_DIR / self.fixture
+        self._files = {
+            path.stem: path.read_bytes() for path in sorted(folder.glob("*.txt"))
+        }
 
     async def start(self, host: str = "127.0.0.1", port: int = 0) -> None:
         """Start serving. ``port=0`` picks a free port."""
-        raise NotImplementedError
+        self._load_fixture()
+        app = web.Application()
+        app.router.add_route("*", "/action/{name}", self._handle)
+        self._runner = web.AppRunner(app, handle_signals=False, access_log=None)
+        await self._runner.setup()
+        site = web.TCPSite(self._runner, host, port)
+        await site.start()
+        self._host = host
+        self._port = self._runner.addresses[0][1]
 
     async def stop(self) -> None:
         """Stop serving and release the socket. Safe to call twice."""
-        raise NotImplementedError
+        runner, self._runner = self._runner, None
+        if runner is not None:
+            await runner.cleanup()
 
     @property
     def host(self) -> str:
         """``127.0.0.1:<port>`` once started; usable as ``LupusClient`` host."""
-        raise NotImplementedError
+        return f"{self._host}:{self._port}"
 
     def fail_next(self, status: int) -> None:
         """Answer the next non-token request with ``status`` and an empty body."""
-        raise NotImplementedError
+        self._failures.append(status)
+
+    def _expected_auth(self) -> str:
+        pair = f"{self.username}:{self.password}".encode()
+        return f"Basic {base64.b64encode(pair).decode()}"
+
+    def _token_valid(self, token: str | None) -> bool:
+        issued = self._tokens.get(token or "")
+        if issued is None:
+            return False
+        return self.token_ttl is None or time.monotonic() - issued < self.token_ttl
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        name = request.match_info["name"]
+        self._in_flight += 1
+        self.max_concurrent = max(self.max_concurrent, self._in_flight)
+        try:
+            form = {k: str(v) for k, v in (await request.post()).items()}
+            if self.latency:
+                await asyncio.sleep(self.latency)
+            response = self._answer(request, name, form)
+        finally:
+            self._in_flight -= 1
+        self.request_log.append(
+            LoggedRequest(
+                request.method,
+                f"/action/{name}",
+                form,
+                dict(request.headers),
+                response.status,
+            )
+        )
+        return response
+
+    def _answer(
+        self, request: web.Request, name: str, form: dict[str, str]
+    ) -> web.Response:
+        if request.headers.get("Authorization") != self._expected_auth():
+            return web.Response(status=401)
+        if name == "tokenGet":
+            token = secrets.token_hex(16)
+            self._tokens[token] = time.monotonic()
+            return self._json({"result": 1, "message": token})
+        if not self._token_valid(request.headers.get("X-Token")):
+            return web.Response(status=401)
+        if self.concurrent_request_error and self._in_flight > 1:
+            return web.Response(status=500, text="concurrent request")
+        if self._failures:
+            return web.Response(status=self._failures.pop(0))
+        if name == "logout":
+            self._tokens.pop(request.headers.get("X-Token", ""), None)
+            return self._json({"result": 1})
+        key = (
+            f"{name}__{form['id']}"
+            if "id" in form and f"{name}__{form['id']}" in self._files
+            else name
+        )
+        if name in _OWN_ENDPOINTS or key not in self._files:
+            return web.Response(status=404)
+        return web.Response(body=self._files[key], content_type="application/json")
+
+    @staticmethod
+    def _json(payload: dict[str, object]) -> web.Response:
+        return web.Response(text=json.dumps(payload), content_type="application/json")

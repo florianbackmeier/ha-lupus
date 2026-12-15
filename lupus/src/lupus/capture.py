@@ -6,24 +6,92 @@ credential flags. This module only ever sends the requests in ``READ_ONLY_ENDPOI
 writing to a panel is not possible from here.
 """
 
-from __future__ import annotations
-
+import argparse
+import asyncio
 import datetime
+import json
+import os
+import re
+import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
-from .client import LupusClient
+import aiohttp
+
+from .client import LupusClient, RawResponse, clean_json_text
+from .exceptions import LupusError
 from .redaction import Redactor
 
-READ_ONLY_ENDPOINTS: frozenset[str] = frozenset()
-"""Every endpoint the capture may call (all of them read state only)."""
+_LIST_ENDPOINTS: tuple[tuple[str, tuple[str, ...], Mapping[str, str | int]], ...] = (
+    ("/action/panelCondGet", ("GET",), {}),
+    ("/action/deviceListGet", ("GET",), {}),
+    ("/action/deviceListPSSGet", ("GET",), {}),
+    ("/action/deviceListUPICGet", ("GET",), {}),
+    ("/action/nukiGet", ("GET",), {}),
+    ("/action/ipcamGet", ("GET",), {}),
+    ("/action/logsGet", ("POST",), {"max_count": 10}),
+    # Method unknown (API reference §3, §8): try GET, then POST.
+    ("/action/systemGet", ("GET", "POST"), {}),
+    ("/action/recordListGet", ("GET", "POST"), {}),
+)
 
-DEVICE_FORM_ENDPOINTS: Mapping[str, tuple[int, ...]] = {}
-"""Endpoint → device types that get it. ``deviceEditGet`` goes to every device."""
+DEVICE_FORM_ENDPOINTS: Mapping[str, tuple[int, ...]] = {
+    "deviceEditGet": (),
+    "deviceEditMeterGet": (50,),
+    "deviceEditShutterGet": (76,),
+    "deviceEditThermoGet": (79,),
+}
+"""Endpoint → device types that get it. An empty tuple means every device."""
+
+READ_ONLY_ENDPOINTS: frozenset[str] = frozenset(
+    {path for path, _, _ in _LIST_ENDPOINTS}
+    | {f"/action/{name}" for name in DEVICE_FORM_ENDPOINTS}
+)
+"""Every endpoint (full path) the capture may call; all of them read state only."""
+
+_DEVICE_LISTS = (
+    ("deviceListGet", "senrows"),
+    ("deviceListPSSGet", "pssrows"),
+    ("deviceListUPICGet", "upicrows"),
+)
 
 
 class CaptureError(Exception):
     """The capture could not be completed (message never contains credentials)."""
+
+
+async def _read(
+    client: LupusClient, method: str, endpoint: str, form: Mapping[str, str | int]
+) -> RawResponse:
+    if endpoint not in READ_ONLY_ENDPOINTS:
+        raise CaptureError(f"{endpoint} is not a read-only endpoint")
+    return await client.request_raw(method, endpoint, form or None, check_status=False)
+
+
+def _rows(raw: bytes, key: str) -> list[dict[str, Any]]:
+    try:
+        data = json.loads(clean_json_text(raw.decode("utf-8", errors="replace")))
+        rows = data[key]
+    except ValueError, KeyError, TypeError:
+        return []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def _device_ids(bodies: Mapping[str, bytes]) -> list[tuple[str, int | None]]:
+    devices: dict[str, int | None] = {}
+    for stem, key in _DEVICE_LISTS:
+        for row in _rows(bodies.get(stem, b""), key):
+            dev = row.get("id") or row.get("sid")
+            if not dev:
+                continue
+            raw_type = row.get("type", row.get("stype"))
+            try:
+                devices[str(dev)] = int(str(raw_type))
+            except TypeError, ValueError:
+                devices.setdefault(str(dev), None)
+    return list(devices.items())
 
 
 async def run_capture(
@@ -44,24 +112,97 @@ async def run_capture(
 
     - ``<endpoint>.txt`` per endpoint in the API reference §3 that reads state
       (``panelCondGet``, ``deviceListGet``, ``deviceListPSSGet``, ``deviceListUPICGet``,
-      ``nukiGet``, ``ipcamGet``, ``logsGet``, ``systemGet``, ``recordListGet``);
+      ``nukiGet``, ``ipcamGet``, ``logsGet``, ``systemGet``, ``recordListGet``), only when
+      the panel answered 2xx;
     - ``<endpoint>__<dev-N>.txt`` for the per-device forms: ``deviceEditGet`` for every
       device, ``deviceEditMeterGet`` (type 50), ``deviceEditShutterGet`` (76) and
       ``deviceEditThermoGet`` (79);
     - ``probe_no_token.txt`` and ``probe_bad_token.txt``: ``panelCondGet`` without and with
-      a wrong ``X-Token`` (API reference §8 item 2);
+      a wrong ``X-Token``, written whatever the status (API reference §8 item 2);
     - ``meta.json`` with ``model``, ``firmware``, ``capture_date`` (ISO), ``synthetic: false``,
-      ``status`` (file stem → HTTP status, or ``"error"``) and ``latency_ms`` (endpoint →
-      list of ``samples`` timings for the list endpoints, ``timer`` in seconds).
+      ``status`` (file stem → HTTP status), ``method`` (stem → HTTP method that worked)
+      and ``latency_ms`` (endpoint → ``samples`` timings, ``timer`` in seconds).
 
-    Device ids found in the three device lists are registered with the redactor before
-    anything is written, so file names and contents carry ``dev-N`` only. An endpoint that
-    answers with an error status or fails is recorded in ``meta.json`` and does not stop the
-    capture. Every body is passed through ``redactor.redact``; if ``find_leaks`` still finds
-    something, raise ``CaptureError`` before writing that file. Bodies are written as raw
-    bytes after redaction (control characters survive). Returns the fixture folder.
+    Everything is fetched and redacted before anything is written, so a leak leaves the
+    folder untouched. Device ids found in the three device lists are registered with the
+    redactor first, so file names and contents carry ``dev-N`` only. Returns the folder.
     """
-    raise NotImplementedError
+    clock = timer or time.perf_counter
+    status: dict[str, int] = {}
+    methods: dict[str, str] = {}
+    latency: dict[str, list[float]] = {}
+    bodies: dict[str, bytes] = {}
+
+    for endpoint, allowed, form in _LIST_ENDPOINTS:
+        stem = endpoint.rsplit("/", 1)[-1]
+        for method in allowed:
+            timings: list[float] = []
+            response = None
+            for _ in range(max(samples, 1)):
+                started = clock()
+                response = await _read(client, method, endpoint, form)
+                timings.append(round((clock() - started) * 1000, 1))
+            assert response is not None  # noqa: S101
+            if client.token:
+                redactor.add_secret(client.token)
+            status[stem], latency[stem], methods[stem] = (
+                response.status,
+                timings,
+                method,
+            )
+            if 200 <= response.status < 300:
+                bodies[stem] = response.body
+                break
+
+    devices = _device_ids(bodies)
+    placeholders = {raw: redactor.add_identifier(raw) for raw, _ in devices}
+    for raw, dev_type in devices:
+        for name, types in DEVICE_FORM_ENDPOINTS.items():
+            if types and dev_type not in types:
+                continue
+            stem = f"{name}__{placeholders[raw]}"
+            response = await _read(client, "POST", f"/action/{name}", {"id": raw})
+            status[stem], methods[stem] = response.status, "POST"
+            if 200 <= response.status < 300:
+                bodies[stem] = response.body
+
+    probes = (
+        ("probe_no_token", {"send_token": False}),
+        ("probe_bad_token", {"token_override": "invalid"}),
+    )
+    for stem, options in probes:
+        response = await client.request_raw(
+            "GET",
+            "/action/panelCondGet",
+            check_status=False,
+            **options,
+        )
+        status[stem], methods[stem] = response.status, "GET"
+        bodies[stem] = response.body
+
+    redacted: dict[str, bytes] = {}
+    for stem, body in bodies.items():
+        text = redactor.redact(body.decode("utf-8", errors="surrogateescape"))
+        found = redactor.leaks(text)
+        if found:
+            raise CaptureError(f"redaction left {', '.join(found)} in {stem}")
+        redacted[stem] = text.encode("utf-8", errors="surrogateescape")
+
+    folder = out_dir / re.sub(r"[^A-Za-z0-9.+-]", "_", f"{model}_{firmware}")
+    folder.mkdir(parents=True, exist_ok=True)
+    for stem, body in redacted.items():
+        (folder / f"{stem}.txt").write_bytes(body)
+    meta = {
+        "model": model,
+        "firmware": firmware,
+        "capture_date": (captured_on or datetime.date.today()).isoformat(),
+        "synthetic": False,
+        "status": status,
+        "method": methods,
+        "latency_ms": latency,
+    }
+    (folder / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return folder
 
 
 def settings_from_env(env: Mapping[str, str]) -> tuple[str, str, str, bool, bool]:
@@ -71,7 +212,39 @@ def settings_from_env(env: Mapping[str, str]) -> tuple[str, str, str, bool, bool
     ``LUPUS_VERIFY_SSL`` is ``1``. A missing ``LUPUS_HOST``, ``LUPUS_USER`` or
     ``LUPUS_PASSWORD`` raises ``CaptureError`` naming the variable (never its value).
     """
-    raise NotImplementedError
+    values: list[str] = []
+    for name in ("LUPUS_HOST", "LUPUS_USER", "LUPUS_PASSWORD"):
+        if not env.get(name):
+            raise CaptureError(f"{name} is not set")
+        values.append(env[name])
+    return (
+        values[0],
+        values[1],
+        values[2],
+        env.get("LUPUS_HTTPS") == "1",
+        env.get("LUPUS_VERIFY_SSL") == "1",
+    )
+
+
+async def _capture_from_settings(
+    settings: tuple[str, str, str, bool, bool], args: argparse.Namespace
+) -> list[str]:
+    host, user, password, https, verify_ssl = settings
+    connector = aiohttp.TCPConnector(limit=1)
+    async with aiohttp.ClientSession(connector=connector) as session:
+        client = LupusClient(
+            session, host, user, password, https=https, verify_ssl=verify_ssl
+        )
+        redactor = Redactor([password, user, host])
+        folder = await run_capture(
+            client,
+            Path(args.out),
+            redactor=redactor,
+            samples=args.samples,
+            model=args.model,
+            firmware=args.firmware,
+        )
+    return sorted(path.name for path in folder.iterdir())
 
 
 def main(
@@ -81,4 +254,23 @@ def main(
     ``--model TEXT``, ``--firmware TEXT``. No credential flags, no write flags. Returns the
     exit code (0 ok, 1 on ``CaptureError`` or a connection or authentication error, with a
     message that never contains credentials). Prints the written file names only."""
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(
+        prog="python -m lupus.capture", description=__doc__
+    )
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--samples", type=int, default=5)
+    parser.add_argument("--model", default="unknown")
+    parser.add_argument("--firmware", default="unknown")
+    args = parser.parse_args(argv)
+    try:
+        settings = settings_from_env(os.environ if env is None else env)
+        names = asyncio.run(_capture_from_settings(settings, args))
+    except (CaptureError, LupusError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print("\n".join(names))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,76 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  library:
+    name: Library (ruff, mypy, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --all-packages --locked
+      - run: scripts/check-all.sh --lib
+  integration:
+    name: Integration (ruff, mypy, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --all-packages --locked
+      - run: scripts/check-all.sh --int --no-hassfest
+  ha-matrix:
+    name: HA ${{ matrix.ha }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ha: "2026.11.0", experimental: false}
+          - {ha: "stable", experimental: false}
+          - {ha: "beta", experimental: true}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Run the tests against this Home Assistant version
+        env:
+          HA: ${{ matrix.ha }}
+        run: |
+          case "$HA" in
+            stable) spec="pytest-homeassistant" ;;
+            beta) spec="pytest-homeassistant" ; pre="--prerelease=allow" ;;
+            *) spec="pytest-homeassistant==$HA" ;;
+          esac
+          uv sync --all-packages --no-install-package pytest-homeassistant --no-install-package homeassistant
+          uv pip install ${pre:-} "$spec"
+          uv run --no-sync pytest -q tests -p no:cacheprovider
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: integration

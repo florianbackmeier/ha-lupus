@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work with your panel.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste passwords, tokens, phone numbers or camera URLs. Diagnostics and captures are redacted, but check them before attaching.
+  - type: input
+    id: panel
+    attributes:
+      label: Panel model and firmware
+      description: For example XT2 Plus, firmware as shown in the panel's web interface.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version and Home Assistant version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings → Devices & services → Lupus Electronics XT → ⋮ → Download diagnostics. Attach the file here.
+    validations:
+      required: true

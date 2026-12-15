@@ -21,7 +21,13 @@ class LupusResponseError(LupusError):
     """The panel answered, but not with a usable response.
 
     Raised for redirects, unexpected HTTP status codes and bodies that are not JSON.
+    ``status`` is the HTTP status code when the problem was one.
     """
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        """Keep the HTTP status next to the message."""
+        super().__init__(message)
+        self.status = status
 
 
 class LupusCommandError(LupusError):

@@ -1,12 +1,21 @@
 """Transport for the Lupus XT web API (API reference §2)."""
 
-from __future__ import annotations
-
+import asyncio
+import base64
+import json
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
+
+from .exceptions import (
+    LupusAuthenticationError,
+    LupusConnectionError,
+    LupusResponseError,
+    LupusTimeoutError,
+)
 
 DEFAULT_TIMEOUT = 15.0
 TOKEN_TTL = 60.0
@@ -22,7 +31,12 @@ class RawResponse:
     @property
     def text(self) -> str:
         """The body decoded as UTF-8 (undecodable bytes become U+FFFD)."""
-        raise NotImplementedError
+        return self.body.decode("utf-8", errors="replace")
+
+
+_CONTROL_TABLE = str.maketrans({"\r": None, "\n": None, "\f": None, "\t": " "})
+TOKEN_GET = "/action/tokenGet"  # noqa: S105
+LOGOUT_ENDPOINT = "/action/logout"
 
 
 def clean_json_text(text: str) -> str:
@@ -30,7 +44,7 @@ def clean_json_text(text: str) -> str:
 
     ``\\r``, ``\\n`` and ``\\f`` are removed, ``\\t`` becomes a space (API reference §2).
     """
-    raise NotImplementedError
+    return text.translate(_CONTROL_TABLE)
 
 
 class LupusClient:
@@ -56,12 +70,96 @@ class LupusClient:
         clock: Callable[[], float] | None = None,
     ) -> None:
         """Create a client. ``host`` may include a port. ``clock`` defaults to monotonic."""
-        raise NotImplementedError
+        self._session = session
+        self._base_url = f"{'https' if https else 'http'}://{host}"
+        credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
+        self._auth_header = f"Basic {credentials}"
+        self._verify_ssl = verify_ssl or not https
+        self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._token_ttl = token_ttl
+        self._clock = clock or time.monotonic
+        self._lock = asyncio.Lock()
+        self._token: str | None = None
+        self._token_time = 0.0
+
+    def __repr__(self) -> str:
+        """Never include credentials or the token."""
+        return f"LupusClient({self._base_url})"
 
     @property
     def base_url(self) -> str:
         """``http(s)://<host>`` without a trailing slash."""
-        raise NotImplementedError
+        return self._base_url
+
+    @property
+    def token(self) -> str | None:
+        """The current token, for redaction by the capture tool."""
+        return self._token
+
+    async def _send(
+        self,
+        method: str,
+        endpoint: str,
+        form: Mapping[str, str | int] | None,
+        token: str | None,
+        *,
+        check_status: bool = True,
+    ) -> RawResponse:
+        headers = {
+            "Authorization": self._auth_header,
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        }
+        if token is not None:
+            headers["X-Token"] = token
+        try:
+            async with self._session.request(
+                method,
+                f"{self._base_url}{endpoint}",
+                data=None if form is None else dict(form),
+                headers=headers,
+                allow_redirects=False,
+                ssl=self._verify_ssl,
+                timeout=self._timeout,
+            ) as response:
+                body = await response.read()
+                status = response.status
+        except TimeoutError as err:
+            raise LupusTimeoutError(f"Timeout calling {endpoint}") from err
+        except aiohttp.ClientError as err:
+            raise LupusConnectionError(
+                f"Cannot reach the panel: {type(err).__name__}"
+            ) from err
+        if not check_status:
+            return RawResponse(status, body)
+        if status == 401:
+            raise LupusAuthenticationError("The panel rejected the credentials")
+        if 300 <= status < 400:
+            raise LupusResponseError(
+                f"{endpoint} redirected (HTTP {status}); check the scheme and host",
+                status=status,
+            )
+        if not 200 <= status < 300:
+            raise LupusResponseError(
+                f"{endpoint} answered HTTP {status}", status=status
+            )
+        return RawResponse(status, body)
+
+    async def _fresh_token(self) -> str:
+        if (
+            self._token is not None
+            and self._clock() - self._token_time < self._token_ttl
+        ):
+            return self._token
+        response = await self._send("GET", TOKEN_GET, None, None)
+        try:
+            token = json.loads(clean_json_text(response.text))["message"]
+        except (ValueError, KeyError, TypeError) as err:
+            raise LupusResponseError("tokenGet did not return a token") from err
+        if not isinstance(token, str) or not token:
+            raise LupusResponseError("tokenGet did not return a token")
+        self._token = token
+        self._token_time = self._clock()
+        return token
 
     async def request_raw(
         self,
@@ -71,28 +169,52 @@ class LupusClient:
         *,
         send_token: bool = True,
         token_override: str | None = None,
+        check_status: bool = True,
     ) -> RawResponse:
         """Send one request and return status and body unparsed.
 
         ``endpoint`` starts with ``/action/``. ``send_token=False`` omits ``X-Token``
         (used by diagnostics probes); ``token_override`` sends a given token instead of
-        the real one. Raises ``LupusAuthenticationError`` on 401,
+        the real one. With ``check_status=False`` every HTTP status is returned as a
+        ``RawResponse`` (the capture tool records error bodies); transport failures still
+        raise. Otherwise raises ``LupusAuthenticationError`` on 401,
         ``LupusResponseError`` on 3xx or any other non-2xx status, ``LupusTimeoutError``
         on timeouts and ``LupusConnectionError`` on every other transport failure.
         """
-        raise NotImplementedError
+        async with self._lock:
+            if endpoint == TOKEN_GET or not send_token:
+                token = None
+            elif token_override is not None:
+                token = token_override
+            else:
+                token = await self._fresh_token()
+            return await self._send(
+                method, endpoint, form, token, check_status=check_status
+            )
 
     async def get_json(self, endpoint: str) -> Any:
         """GET ``endpoint`` and parse the cleaned body as JSON.
 
         Raises ``LupusResponseError`` if the body is not JSON.
         """
-        raise NotImplementedError
+        return self._parse(await self.request_raw("GET", endpoint), endpoint)
 
     async def post_json(self, endpoint: str, form: Mapping[str, str | int]) -> Any:
-        """POST ``form`` (urlencoded) to ``endpoint`` and parse the cleaned body as JSON."""
-        raise NotImplementedError
+        """POST ``form`` (urlencoded) to ``endpoint``; parse the cleaned body as JSON."""
+        return self._parse(await self.request_raw("POST", endpoint, form), endpoint)
+
+    @staticmethod
+    def _parse(response: RawResponse, endpoint: str) -> Any:
+        try:
+            return json.loads(clean_json_text(response.text))
+        except ValueError as err:
+            raise LupusResponseError(f"{endpoint} did not answer with JSON") from err
 
     async def logout(self) -> None:
         """Call ``/action/logout`` once; never raises for transport errors."""
-        raise NotImplementedError
+        try:
+            await self.request_raw("GET", LOGOUT_ENDPOINT)
+        except LupusConnectionError, LupusResponseError, LupusAuthenticationError:
+            return
+        finally:
+            self._token = None

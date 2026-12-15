@@ -12,3 +12,4 @@ coverage.json
 mutants/
 dist/
 work/ha-config/
+work/gates/ha-states.json

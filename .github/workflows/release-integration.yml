@@ -1,0 +1,26 @@
+name: Release integration
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that manifest.version matches the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("custom_components/lupus/manifest.json"))["version"])')
+          [ "v$version" = "$TAG" ] || { echo "manifest.version $version does not match tag $TAG"; exit 1; }
+      - run: cd custom_components/lupus && zip -r ../../lupus.zip . -x '__pycache__/*'
+      - uses: softprops/action-gh-release@ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # v3.0.6
+        with:
+          files: lupus.zip
+          generate_release_notes: true
