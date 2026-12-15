@@ -1,0 +1,22 @@
+name: Unsupported device type
+description: The integration reported a device type it does not know (repair issue).
+labels: [device-support]
+body:
+  - type: input
+    id: type
+    attributes:
+      label: Device type number and name
+      description: Shown in the repair issue.
+    validations:
+      required: true
+  - type: input
+    id: panel
+    attributes:
+      label: Panel model and firmware
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Redacted capture
+      description: Output of `python -m lupus.capture` (read-only, redacted). Review it before attaching.

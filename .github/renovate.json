@@ -1,0 +1,9 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "enabledManagers": ["github-actions", "pep621", "uv"],
+  "packageRules": [
+    {"matchPackageNames": ["pytest-homeassistant", "homeassistant"], "groupName": "home-assistant"},
+    {"matchManagers": ["github-actions"], "groupName": "github actions", "automerge": false}
+  ]
+}

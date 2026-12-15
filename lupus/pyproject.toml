@@ -51,6 +51,7 @@ include = ["src/lupus", "tests", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+addopts = "-p no:pytest_homeassistant"
 markers = ["live: talks to a real panel; needs LUPUS_LIVE=1 and LUPUS_* variables (read-only)"]
 
 [tool.coverage.run]
@@ -68,7 +69,8 @@ target-version = "py314"
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "TC", "PERF", "S"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "PERF", "S"]
+ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]

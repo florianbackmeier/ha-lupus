@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to your Lupus XT panel",
+        "description": "Enter the address and the credentials you use for the panel's web interface. A dedicated panel user for Home Assistant is recommended.",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
+          "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
+          "verify_ssl": "Check the panel's HTTPS certificate."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication",
+      "unknown": "Unexpected error"
+    }
+  }
+}

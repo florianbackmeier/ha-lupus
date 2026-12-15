@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Runs every local quality check. Usage: scripts/check-all.sh [--lib|--int]
+# Runs every local quality check. Usage: scripts/check-all.sh [--lib|--int] [--no-hassfest]
 # Thresholds live in pyproject (library fail_under) and scripts/check_coverage.py (integration).
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-only="${1:-}"
+only=""
+hassfest=1
+for arg in "$@"; do
+  case "$arg" in
+    --lib|--int) only="$arg" ;;
+    --no-hassfest) hassfest=0 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
 fail=0
 
 run() {
@@ -46,11 +54,13 @@ if [ "$only" != "--lib" ] && [ -d "$root/custom_components" ]; then
   if tests_or_skeleton . custom_components/lupus uv run --no-sync pytest -q tests --cov=custom_components.lupus --cov-branch --cov-report=json:coverage.json; then
     [ -f "$root/coverage.json" ] && run . python3 scripts/check_coverage.py coverage.json
   fi
-  # TODO(phase 0): translation completeness check (en/de keys equal, every translation_key present)
-  if command -v docker >/dev/null 2>&1; then
+  run . python3 scripts/check_translations.py
+  if [ "$hassfest" -eq 0 ]; then
+    echo "· hassfest skipped (--no-hassfest); CI runs it as its own job"
+  elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     run . docker run --rm -v "$root:/github/workspace" ghcr.io/home-assistant/hassfest
   else
-    echo "· hassfest skipped (no docker); CI runs it"
+    echo "· hassfest skipped (no running docker); CI runs it"
   fi
 fi
 

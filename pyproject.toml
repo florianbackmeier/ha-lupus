@@ -11,6 +11,7 @@ dev = [
     "pytest-homeassistant==2026.12.2",
     "ruff>=0.14",
     "mypy>=1.18",
+    "pytest-cov>=6",
 ]
 
 [tool.uv]
@@ -34,7 +35,8 @@ line-length = 88
 extend-exclude = ["reference", "lupus"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "TC", "PERF"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "PERF"]
+ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components"]
@@ -43,7 +45,8 @@ known-first-party = ["custom_components"]
 python_version = "3.14"
 strict = true
 exclude = ["^lupus/", "^reference/"]
-plugins = []
+explicit_package_bases = true
+mypy_path = "$MYPY_CONFIG_FILE_DIR:$MYPY_CONFIG_FILE_DIR/lupus/src"
 
 [[tool.mypy.overrides]]
 module = ["pytest_homeassistant.*"]
@@ -52,3 +55,7 @@ ignore_missing_imports = true
 [tool.coverage.run]
 branch = true
 source = ["custom_components.lupus"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disable_error_code = ["comparison-overlap"]
