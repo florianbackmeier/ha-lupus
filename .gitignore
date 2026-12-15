@@ -4,4 +4,11 @@ reference/
 __pycache__/
 .venv/
 coverage.json
+.coverage
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+mutants/
+dist/
 work/ha-config/

@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lupus"
+version = "0.0.1.dev0"
+description = "Async client for the Lupus Electronics XT alarm panel web API."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.14.2"
+authors = [{ name = "The ha-lupus authors" }]
+keywords = ["lupus", "lupusec", "alarm", "home-assistant"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = ["aiohttp>=3.11"]
+
+[project.urls]
+Homepage = "https://github.com/florianbackmeier/ha-lupus"
+Issues = "https://github.com/florianbackmeier/ha-lupus/issues"
+Changelog = "https://github.com/florianbackmeier/ha-lupus/blob/main/lupus/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14",
+    "mypy>=1.18",
+    "pytest>=8",
+    "pytest-asyncio>=1.0",
+    "pytest-cov>=6",
+    "aioresponses>=0.7.8",
+    "syrupy>=4",
+    "hypothesis>=6",
+    "coverage>=7.6",
+    "mutmut>=3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lupus"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/lupus", "tests", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["live: talks to a real panel; needs LUPUS_LIVE=1 and LUPUS_* variables (read-only)"]
+
+[tool.coverage.run]
+branch = true
+source = ["lupus"]
+omit = ["src/lupus/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 98
+show_missing = true
+exclude_also = ["if __name__ == .__main__.:", "raise NotImplementedError"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "TC", "PERF", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"src/lupus/capture.py" = ["T201"]
+"src/lupus/testing/__main__.py" = ["T201"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+mypy_path = "src"
+
+[tool.mutmut]
+paths_to_mutate = ["src/lupus/parsers.py", "src/lupus/commands.py"]
+tests_dir = ["tests"]

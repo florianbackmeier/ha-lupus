@@ -1,0 +1,1 @@
+{"forms":{"ssform":{"sname":"Device 1","sarea":1,"szone":1,"scond_bypass":0,"bypass_tamper":0}}}

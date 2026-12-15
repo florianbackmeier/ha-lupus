@@ -1,0 +1,9 @@
+{
+  "model": "XT2",
+  "firmware": "synthetic",
+  "capture_date": "2026-12-15",
+  "synthetic": true,
+  "note": "Hand-written from ioBroker.lupusec code, not captured. Shapes are unconfirmed (VERIFY).",
+  "status": {},
+  "latency_ms": {}
+}

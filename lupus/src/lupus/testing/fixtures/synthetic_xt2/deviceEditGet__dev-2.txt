@@ -1,0 +1,1 @@
+{"forms":{"ssform":{"sname":"Device 2","sarea":1,"szone":2,"always_off":0}}}
