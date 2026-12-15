@@ -1,0 +1,9 @@
+The Markdown files in this folder are adapted from the agent skills in
+https://github.com/home-assistant/core (`.claude/skills/ha-integration-knowledge`,
+`ha-quality-scale-verify`, `ha-review`), Copyright Home Assistant Authors, licensed
+under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+
+Changes: paths mapped to this repository (`custom_components/lupus`, `tests`), base
+branch `main`, hassfest via its Docker image, strict typing via pyproject, translations
+as `translations/*.json`, docs from the README, local `brand/` folder, and every
+instruction to start subagents removed (the caller does that).
