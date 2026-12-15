@@ -11,6 +11,9 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 ## Workflow (2026-12-15, D-12, D-13)
 Run `claude --agent orchestrator "Do Phase N"`. No skills or hooks. Claude may push (not force, tag, release, PR).
 
+## Layout (D-14)
+One repo: integration at the root, library in `aiolupusec/` (uv workspace).
+
 ## Next
 - Phase 0, task 1: clone references, vendor HA core guidance into docs/ha-core/.
 

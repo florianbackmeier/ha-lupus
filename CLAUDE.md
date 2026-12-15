@@ -1,10 +1,10 @@
 # Lupus XT for Home Assistant — project brief
 
-You build two things in this workspace:
+You build two things in this one repository:
 - **`aiolupusec/`**: an async, fully typed Python library for the Lupus Electronics XT
   panel web API (XT1 Plus, XT2, XT2 Plus, XT3; XT4 best-effort).
-- **`ha-lupusec-xt/`**: a Home Assistant custom integration (domain `lupusec_xt`)
-  published through the HA Marketplace. It is a thin wrapper around the library.
+- **`custom_components/lupusec_xt/`** (with `tests/` at the root): a Home Assistant custom
+  integration (domain `lupusec_xt`) published through the HA Marketplace. It is a thin wrapper around the library.
 
 The functional reference is the ioBroker adapter in `reference/ioBroker.lupusec` (MIT).
 The goal is feature parity with it plus current HA practice: Platinum quality-scale rules,
@@ -47,7 +47,7 @@ everything tested.
 
 ## Commands
 ```bash
-scripts/check-all.sh            # both repos: ruff, mypy strict, tests, coverage gates, hassfest (Docker)
+scripts/check-all.sh            # both packages: ruff, mypy strict, tests, coverage gates, hassfest (Docker)
 scripts/check-all.sh --lib      # library only
 scripts/check-all.sh --int      # integration only
 scripts/mutation.sh             # mutation testing on parsers and commands (created in Phase 0)

@@ -20,7 +20,7 @@ the phase you were asked for.
    logging or fixtures; "parity" once per batch of device slices). Run them in parallel.
 5. **Verify each finding yourself** before fixing it; list rejected ones with the reason in
    `work/reviews/<slice>.md`. One re-review round at most; leftovers go to `STATUS.md`.
-6. **Commit:** one Conventional Commit per repo per slice, then update `STATUS.md`.
+6. **Commit:** one Conventional Commit per slice (scope `lib` or `ha`), then update `STATUS.md`.
 
 ## Device type slice
 Same loop. Step 1 asks for the rows, fields, `{WEB_MSG_*}` tokens, edit forms and write
@@ -31,14 +31,14 @@ availability, entity category and default-enabled as in `docs/device-mapping.md`
 to the integration README's supported-devices table.
 
 ## Phase gate (after the last slice)
-1. Push `main` of all three repos; read `gh run list --limit 3` in each (if `gh` is not
-   authenticated, record "CI: not checked").
-2. Clean clones of the three repos at their HEAD SHAs into `G=/tmp/gate-phase-N-$(date +%s)`;
+1. Push `main`; read `gh run list --limit 3` (if `gh` is not authenticated, record
+   "CI: not checked").
+2. One clean clone at the HEAD SHA into `G=/tmp/gate-phase-N-$(date +%s)`;
    run `scripts/check-all.sh` there (plus `scripts/mutation.sh` in phases 2 and 5).
 3. In parallel, with model opus, `reviewer` scopes "security" (whole repo) and, from phase 3,
    "ha" in rule batches (config flow; entities and naming; coordinator and runtime;
    diagnostics and repairs; actions; docs; typing and dependencies; tests and coverage),
-   and "parity" in phases 4 and 5. Give each `$G` and the SHAs.
+   and "parity" in phases 4 and 5. Give each `$G` and the SHA.
 4. Check each exit criterion of the phase in `$G` yourself. Sample at least five items for
    judgement criteria.
 5. Verify every CRITICAL or PROBLEM finding yourself, then write `work/gates/phase-N.md`:

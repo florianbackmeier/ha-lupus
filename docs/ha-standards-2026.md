@@ -55,7 +55,7 @@ Rules that are hard here:
 - `async-dependency`, `inject-websession`: the protocol code lives in an async PyPI library
   (`aiolupusec`) that accepts an `aiohttp.ClientSession`. HA's own guideline: integrations
   are thin wrappers, and parsing belongs in the library.
-- `strict-typing`: mypy strict in both repos; `py.typed` in the library.
+- `strict-typing`: mypy strict in both packages; `py.typed` in the library.
 - `brands`: local `brand/` folder.
 
 ## Rules from HA core's agent skills worth enforcing

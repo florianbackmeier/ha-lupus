@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, WebFetch
 model: sonnet
 ---
 
-You review `aiolupusec/` and `ha-lupusec-xt/`. You do not modify files and you never read
+You review `aiolupusec/` and `custom_components/` with `tests/`. You do not modify files and you never read
 `.env`. Review only the scope you were given. Each finding needs a concrete failure
 scenario in one sentence; without one it is a SUGGESTION.
 
@@ -22,7 +22,7 @@ instead: rule, claimed status, verdict (pass/fail/unverified), evidence, fix.
 Read `docs/ha-core/` (vendored HA review and quality-scale guidance), `docs/ha-standards-2026.md`
 and `docs/device-mapping.md`. Rule text: https://contributors.home-assistant.io/core/quality-scale/rules/
 (read the exact wording before judging). Integration code is
-`ha-lupusec-xt/custom_components/lupusec_xt/`, tests are `ha-lupusec-xt/tests/`, base branch
+`custom_components/lupusec_xt/`, tests are `tests/`, base branch
 is `main`. Translations ship as `translations/*.json`, there is no `strings.json`.
 Checklist:
 - `has_entity_name`; main entity `name=None`; no names repeating the device name.
@@ -50,12 +50,12 @@ Threat model for a burglar alarm:
    the redaction test.
 Method: `git diff` (or the whole repo at a gate), grep for `password`, `token`,
 `Authorization`, `_LOGGER.` near request code, `exec=`, `phone`, `smstext`, `verify_ssl`,
-`register_admin_service`; run `pytest -k redact` in both repos.
+`register_admin_service`; run `pytest -k redact` in both packages.
 
 ## Scope "parity"
 Compare (1) ioBroker data points in `reference/ioBroker.lupusec/src/lib/datapoints.ts` and the
 write handlers in `src/lib/lupusec.ts`, (2) `docs/device-mapping.md` (§1-§7 implemented, §8
-not ported), (3) the implementation and the syrupy snapshots in `ha-lupusec-xt/tests/**/snapshots/`.
+not ported), (3) the implementation and the syrupy snapshots in `tests/**/snapshots/`.
 Every ioBroker data point must be a mapping row or a §8 entry with a reason; every row must be
 implemented and in a snapshot or action test; every write handler needs a library command, an
 integration entry point and a round-trip test. Output a table

@@ -16,13 +16,16 @@ never only in chat.
 ## 0. Workspace layout
 
 ```
-lupus-workspace/                  ← this folder (git repo: plan, docs, agents, scripts)
+/                                 ← this repo = the GitHub repo HACS installs from
+├── custom_components/lupusec_xt/ ← the integration (HACS needs it at the repo root)
+├── hacs.json, README.md, tests/  ← integration manifest for HACS, README, integration tests
+├── pyproject.toml                ← uv workspace root (members = ["aiolupusec"]), tooling for the integration
+├── aiolupusec/                   ← async PyPI library: pyproject.toml, src/aiolupusec/, tests/, NOTICE, CHANGELOG
+├── .github/workflows/            ← one CI for both packages (path filters), two release workflows
 ├── CLAUDE.md, PLAN.md, docs/, .claude/, scripts/
 ├── reference/                    ← read-only sources, gitignored
 │   ├── ioBroker.lupusec/         ← git clone, pinned to 3f0a48c
 │   └── ha-core/                  ← sparse clone: .claude/skills, AGENTS.md, scaffold templates (read-only source)
-├── aiolupusec/                   ← git repo #1: async PyPI library (gitignored here)
-├── ha-lupusec-xt/                ← git repo #2: custom_components/lupusec_xt (gitignored here)
 ├── work/
 │   ├── STATUS.md                 ← current phase, done/next, open questions (cross-session memory)
 │   ├── gates/phase-N.md          ← gate reports
@@ -31,12 +34,15 @@ lupus-workspace/                  ← this folder (git repo: plan, docs, agents,
 └── .env                          ← LUPUS_HOST, LUPUS_USER, LUPUS_PASSWORD (owner only, gitignored, never read by Claude)
 ```
 
-**Library ↔ integration wiring (D-1):**
-- During development, `ha-lupusec-xt/pyproject.toml` uses
-  `[tool.uv.sources] aiolupusec = { path = "../aiolupusec", editable = true }`.
-- The integration's CI replaces that source with a git source at a pinned library SHA.
+**Library ↔ integration wiring (D-1, superseded in part by D-14):**
+- Root `pyproject.toml` uses `[tool.uv.sources] aiolupusec = { workspace = true }`, so the
+  integration is always tested against the library in the same commit.
 - `manifest.json` `requirements` always pins a **released** version (`aiolupusec==0.x.y`).
+  A CI job also installs that pinned PyPI version and runs the integration tests against it.
 - Anything the owner installs on real HA needs a library pre-release first.
+- Tags: `vX.Y.Z` = integration (GitHub release, `manifest.version == tag`);
+  `aiolupusec-vX.Y.Z` = library (PyPI trusted publishing only, no GitHub release).
+  ⚠ VERIFY that HACS ignores non-release tags.
 
 ## 1. Working method (applies to every phase)
 
@@ -59,12 +65,12 @@ power"). Each slice goes through:
    diagnostics, actions, logging or fixtures; `parity` once per batch of device slices).
 6. **Verify each finding yourself** before fixing. List rejected ones with the reason in
    `work/reviews/<slice>.md`. One re-review round at most; leftovers go to `STATUS.md`.
-7. **Commit:** one Conventional Commit per repo per slice; `STATUS.md` updated. Claude pushes
+7. **Commit:** one Conventional Commit per slice (scope `lib` or `ha`); `STATUS.md` updated. Claude pushes
    at the end of each slice batch and before every gate (never force, tags or releases; the
    deny list blocks those).
 
 ### 1.2 Phase gate
-The orchestrator runs it after the last slice of a phase: push, clean clones in `$G`,
+The orchestrator runs it after the last slice of a phase: push, one clean clone in `$G`,
 `scripts/check-all.sh`, Opus `reviewer` runs (`security`, `ha` in rule batches from phase 3,
 `parity` in phases 4 and 5), exit-criteria check, report in `work/gates/phase-N.md`. The gate
 passes only if every exit criterion passes; 🧑 items not yet confirmed make it "pending
@@ -89,14 +95,14 @@ resolved or explicitly deferred.
 
 Tasks:
 1. 🧑 Owner answers decisions.md questions **Q2, Q3, Q7** (area 2, write-test device, GitHub
-   names) and creates both GitHub repos: public, issues enabled, description, topics. The
-   Claude pushes once the repos exist (CI needs it).
+   names) and creates the GitHub repo: public, issues enabled, description, topics. The
+   Claude pushes once the repo exists (CI needs it).
 2. Clone `reference/ioBroker.lupusec` at `3f0a48c`. Sparse-clone HA core's `.claude/skills` (as a read-only source),
    `AGENTS.md` and `script/scaffold/templates/integration/integration/quality_scale.yaml`.
 3. Vendor HA core's `ha-integration-knowledge`, `ha-quality-scale-verify` and `ha-review`
    skills as plain Markdown into `docs/ha-core/` (no `.claude/skills/`), with an Apache-2.0 header and `NOTICE`. Required adaptations:
-   - `homeassistant/components/<domain>` → `ha-lupusec-xt/custom_components/lupusec_xt`;
-     `tests/components/<domain>` → `ha-lupusec-xt/tests`;
+   - `homeassistant/components/<domain>` → `custom_components/lupusec_xt`;
+     `tests/components/<domain>` → `tests`;
    - base branch `dev` → `main`;
    - remove `.strict-typing` / `mypy.ini` / `script.hassfest -p mypy_config` (strict = `[tool.mypy] strict = true`);
    - remove the "regenerate translations from strings.json" step;
@@ -104,7 +110,7 @@ Tasks:
    - brands = local `custom_components/lupusec_xt/brand/`, not the brands repo;
    - `prek` / `script.hassfest` → `scripts/check-all.sh` and the hassfest Docker image;
    - delete every instruction to start subagents (the caller does that).
-4. Scaffold `aiolupusec/`:
+4. Scaffold `aiolupusec/` as a uv workspace member:
    - `pyproject.toml` (uv, hatchling, `requires-python = ">=3.14.2"`, `.python-version` `3.14.2`);
    - dev dependencies: ruff, mypy, pytest, pytest-asyncio, aioresponses, syrupy, hypothesis,
      coverage, mutmut;
@@ -115,10 +121,10 @@ Tasks:
      `fixtures/` as package data);
    - `NOTICE` with ioBroker's MIT notice; `CHANGELOG.md` (Keep a Changelog); `SECURITY.md`;
      `CODEOWNERS`; Renovate config (GitHub Actions SHA pins, dependencies);
-   - Actions: lint, type check, tests with coverage, and a tag-triggered release
-     (build → PyPI trusted publishing → GitHub release). All actions pinned to SHAs, with
+   - Actions: lint, type check, tests with coverage, and a release workflow
+     triggered by tags `aiolupusec-v*` (build → PyPI trusted publishing, no GitHub release). All actions pinned to SHAs, with
      minimal `permissions:`.
-5. Scaffold `ha-lupusec-xt/`:
+5. Scaffold the integration at the repo root:
    - `custom_components/lupusec_xt/`: manifest with `version`, `issue_tracker`, `codeowners`,
      `iot_class: local_polling`, `integration_type: hub`, `config_flow: true`,
      `requirements: []` until the first library release;
@@ -134,7 +140,7 @@ Tasks:
      - lint and types;
      - tests on the HA matrix (minimum 2026.11.x / stable / beta, via
        `uv run --with pytest-homeassistant==<ha> pytest`);
-     - a release workflow that checks `manifest.version == tag` and creates a GitHub release.
+     - a release workflow for tags `v*` that checks `manifest.version == tag` and creates a GitHub release.
 6. Scripts:
    - complete `scripts/check-all.sh`;
    - finish `scripts/check_coverage.py` (per-module > 95.0 %, `config_flow.py` = 100 %, from
@@ -169,7 +175,7 @@ Tasks:
 13. Record the owner's answers and decisions D-2, D-3, D-10, D-11 in `docs/decisions.md`.
 
 **Exit criteria**
-- `scripts/check-all.sh` exits 0 on both skeletons; CI green on GitHub for both repos,
+- `scripts/check-all.sh` exits 0 on both packages' skeletons; CI green on GitHub,
   including hassfest and the HACS action (only "no release yet" may fail).
 - Transport tests pass; capture fixtures exist for every endpoint the panel answers; the
   redaction test passes.

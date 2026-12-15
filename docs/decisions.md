@@ -80,6 +80,15 @@ Subagents cannot spawn subagents, and skills and hooks added hops without adding
 `test-designer`, `reviewer` (scopes `ha`, `security`, `parity`). Safety rests on the deny list
 in `.claude/settings.json`. Vendored HA guidance lives in `docs/ha-core/` as Markdown.
 
+## D-14 — One repository, uv workspace (accepted)
+Supersedes the two-repository layout and the wiring in D-1 (the library/integration split
+itself stands). One repo holds `custom_components/lupusec_xt/` and `tests/` at the root (HACS
+requires that) and the library in `aiolupusec/`, a uv workspace member
+(`aiolupusec = { workspace = true }`). `manifest.json` still pins a released library version,
+and CI also tests against that PyPI release. Integration tag `vX.Y.Z` makes a GitHub release;
+library tag `aiolupusec-vX.Y.Z` only publishes to PyPI. ⚠ VERIFY HACS tolerates the extra
+tags and the library folder (check again when preparing the catalog PR in Phase 6).
+
 ## Open questions for the owner
 Q2, Q3 and Q7 before Phase 0 task 3. The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
