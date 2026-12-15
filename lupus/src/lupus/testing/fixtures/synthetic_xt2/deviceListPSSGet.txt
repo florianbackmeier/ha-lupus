@@ -1,0 +1,1 @@
+{"pssrows":[{"id":"dev-3","name":"Device 3","type":48,"area":1,"zone":3,"status":"{WEB_MSG_PSM_POWER} 0.0 {WEB_MSG_POWER_METER_ENERGY} 12.5","status_ex":1,"rssi":"{WEB_MSG_RSSI} 7","always_off":0}]}

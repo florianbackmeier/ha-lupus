@@ -1,0 +1,1 @@
+{"updates":{"alarm_ex":0,"dc_ex":1,"battery_ok":1,"tamper_ok":1,"interference_ok":1,"ac_activation_ok":1,"rssi":6,"sig_gsm_ok":1},"forms":{"pcondform1":{"mode":0},"pcondform2":{"mode":0}}}

@@ -1,0 +1,1 @@
+{"logrows":[{"log_time":"2026-12-15 10:00:00","msg":"{WEB_MSG_DC_OPEN}","source":"{WEB_MSG_DEVICE_AREA_ZONE}\t1\t1"}]}
