@@ -1,0 +1,7 @@
+.env
+.env.*
+reference/
+aiolupusec/
+ha-lupusec-xt/
+__pycache__/
+.venv/

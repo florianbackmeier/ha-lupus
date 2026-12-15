@@ -1,0 +1,80 @@
+# Decisions (ADR log)
+
+Format: **D-n — title.** Status (`proposed` = needs the owner's OK before Phase 1 ends,
+`accepted`, `superseded by D-m`). Context → decision → consequences. Claude Code appends
+new decisions here and never edits an accepted decision in place; it supersedes it with a
+new one.
+
+## D-1 — Two repositories: async library + thin integration (accepted)
+HA guidance says protocol parsing belongs in a PyPI library, and the Platinum rules
+`async-dependency` and `inject-websession` require one. The Marketplace allows one
+integration per repository.
+→ `aiolupusec` (PyPI, MIT) holds the client, models, parsers, commands, `FakePanel` and the
+capture CLI. `ha-lupusec-xt` holds `custom_components/lupusec_xt` and only maps library
+models to HA entities.
+→ Both repos sit side by side in one workspace. During development
+`[tool.uv.sources] aiolupusec = { path = "../aiolupusec", editable = true }`. The
+integration's CI uses a git source at a pinned library SHA. `manifest.json` `requirements`
+always pins a released version (`aiolupusec==0.x.y`), and anything installed on real HA
+needs a library (pre-)release first. The gate verifier points the path source at its clean
+clone.
+
+## D-2 — Domain `lupusec_xt`, display name "Lupus Electronics XT" (proposed)
+`lupusec` belongs to the core integration. Reusing it would override core and makes the
+catalog refuse the repository. A different domain coexists with core.
+Risk: catalog reviewers could read "same hardware" as "replaces a core integration". If that
+happens, users can still add it from a link. Alternatives: `lupus_xt`, `lupusec_xt2`.
+
+Answer: lupus
+
+## D-3 — PyPI name `aiolupusec` (proposed)
+Free on PyPI as of 2026-12-15 (also free: `pylupusec`, `lupusec-xt`). The `aio` prefix
+signals asyncio, following HA naming habits.
+
+Answer: lupus
+
+## D-4 — Supported panels: XT1 Plus, XT2, XT2 Plus, XT3; XT4 best-effort (accepted)
+XT1 without Plus uses a different API and stays with the core integration.
+
+## D-5 — Minimum HA 2026.11.0, Python 3.14 (accepted)
+Needed for the Marketplace, the official `pytest-homeassistant` and the 2026.11 naming model.
+
+## D-6 — Tiered polling, not user-configurable (accepted)
+HA rule. Fast coordinator ~2 s, slow coordinator 60 s, one request in flight. Final values
+come from Phase 0 latency measurements (testing-strategy §6).
+
+## D-7 — Optional HA-side alarm code (accepted)
+The panel API has no code check. The options flow stores an optional numeric code (hashed
+with a salt, compared in constant time). Without a code, a repair issue informs the user.
+
+## D-8 — Optimistic writes with a hold window (accepted)
+ioBroker issue #116 shows that panel reads lag behind writes. Entities show the requested
+state for up to `hold_window` (default 10 s, tuned from the Phase 0 write capture) or until
+the panel confirms. If the panel never confirms, the entity reverts and logs a warning.
+
+## D-9 — Licences (accepted)
+`aiolupusec`: MIT, with ioBroker.lupusec's MIT notice reproduced in `NOTICE`, because
+parsing rules and endpoint knowledge are derived from it. Integration: MIT. Vendored HA core
+skills: Apache-2.0 headers kept, plus a `NOTICE`.
+
+## D-10 — Brand images (proposed)
+A self-made icon (shield + "XT"), not the Lupus Electronics logo, so that the project does
+not look like an official Lupus product. The README states that it is unaffiliated.
+
+Answer: Accepted.
+
+## D-11 — Redacted panel fixtures are published (proposed)
+Fixtures ship inside the library (`aiolupusec.testing`) so that the integration's tests can
+use them. They are public on GitHub and PyPI. The owner reviews the redacted capture before
+the first commit that contains it.
+
+## Open questions for the owner
+Q2, Q3 and Q7 before Phase 0 task 3. The rest before Phase 1 ends.
+1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
+   capture answers this automatically.)
+2. Is area 2 in use?
+3. Which harmless device may the capture CLI switch for the write test?
+4. Keep the core `lupusec` integration installed in parallel during migration, or remove it?
+5. Default mapping of Home1/Home2/Home3 → HA states (device-mapping §1.1): OK?
+6. Should SMS sending be included in v1.0?
+7. GitHub owner and repo names, and your codeowner handle.
