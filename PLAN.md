@@ -4,8 +4,10 @@ Build a standalone Home Assistant integration for Lupus Electronics XT alarm pan
 match ioBroker.lupusec feature for feature, use current HA practice (Dec 2026), be published
 through the HA Marketplace, and be proven by tests at every step.
 
-**How to use this file:** run one phase per Claude Code session. Start each session with
-*"Read CLAUDE.md and PLAN.md, then do Phase N"*. A phase is done only when `/phase-gate N`
+**How to use this file:** start a session with *"Read CLAUDE.md and PLAN.md, then do Phase N"*.
+Claude runs the phase as one sequence: slices → `scripts/check-all.sh` → push → phase gate (defined in `.claude/agents/orchestrator.md`),
+stopping at the first 🧑 item, recording the stop point and owner actions in `work/STATUS.md`,
+and writing "Next: Phase N+1" there at the end. A phase is done only when the gate
 passes and the owner has signed off where marked 🧑. Progress lives in `work/STATUS.md`,
 never only in chat.
 
@@ -18,7 +20,7 @@ lupus-workspace/                  ← this folder (git repo: plan, docs, agents,
 ├── CLAUDE.md, PLAN.md, docs/, .claude/, scripts/
 ├── reference/                    ← read-only sources, gitignored
 │   ├── ioBroker.lupusec/         ← git clone, pinned to 3f0a48c
-│   └── ha-core/                  ← sparse clone: .claude/skills, AGENTS.md, scaffold templates
+│   └── ha-core/                  ← sparse clone: .claude/skills, AGENTS.md, scaffold templates (read-only source)
 ├── aiolupusec/                   ← git repo #1: async PyPI library (gitignored here)
 ├── ha-lupusec-xt/                ← git repo #2: custom_components/lupusec_xt (gitignored here)
 ├── work/
@@ -52,34 +54,22 @@ power"). Each slice goes through:
 3. **Implement** in the main session until those tests pass. If a test looks wrong, send it
    back to `test-designer` with the reason. After 2 rounds of disagreement, stop and ask the owner.
 4. **Checks:** `scripts/check-all.sh` must be green.
-5. **Review** (in parallel; Sonnet by default):
-   - always `ha-quality-reviewer` on the diff (integration slices only);
-   - `security-reviewer` when the diff touches transport, auth, commands, config flows,
-     diagnostics, actions, logging or fixtures;
-   - `parity-auditor` once per batch of device slices, not per slice.
-6. **Verify findings:** `finding-verifier` (one per finding, parallel) for CRITICAL and
-   PROBLEM findings only. Fix confirmed findings. List rejected ones with the reason in
-   `work/reviews/<slice>.md`.
-7. **One re-review round at most.** Anything left becomes a follow-up in `STATUS.md`.
-8. **Commit:** one Conventional Commit per repo per slice; `STATUS.md` updated. Claude never
-   pushes (the guard hook blocks it). At the end of a session it tells the owner which repos
-   have commits to push.
+5. **Review** (in parallel, `reviewer` agent): per slice only the scopes the diff touches
+   (`ha` for integration code; `security` for transport, auth, commands, config flows,
+   diagnostics, actions, logging or fixtures; `parity` once per batch of device slices).
+6. **Verify each finding yourself** before fixing. List rejected ones with the reason in
+   `work/reviews/<slice>.md`. One re-review round at most; leftovers go to `STATUS.md`.
+7. **Commit:** one Conventional Commit per repo per slice; `STATUS.md` updated. Claude pushes
+   at the end of each slice batch and before every gate (never force, tags or releases; the
+   deny list blocks those).
 
-### 1.2 Phase gate (`/phase-gate N`)
-0. Re-check the sources in `docs/ha-standards-2026.md` (one fetch pass). Note changes in
-   that file.
-1. All three repos (workspace, library, integration) committed and clean; record their SHAs.
-2. Creates clean clones of all three repos at those SHAs in `$G=/tmp/gate-phase-N-…`. All
-   gate reviewers work **in `$G`**, never in the live working trees. In parallel:
-   - `fresh-eyes-verifier` (Opus): the exit criteria;
-   - `ha-quality-reviewer` in 6–8 rule batches (config flow · entities and naming ·
-     coordinator and runtime · diagnostics and repairs · actions · docs-* · typing and
-     dependency · tests and coverage);
-   - `security-reviewer` (Opus);
-   - `parity-auditor` (phases 4 and 5).
-3. `finding-verifier` for every CRITICAL or PROBLEM finding.
-4. Writes `work/gates/phase-N.md`. The gate passes only if every exit criterion passes;
-   🧑 items not yet confirmed make it "pending owner".
+### 1.2 Phase gate
+The orchestrator runs it after the last slice of a phase: push, clean clones in `$G`,
+`scripts/check-all.sh`, Opus `reviewer` runs (`security`, `ha` in rule batches from phase 3,
+`parity` in phases 4 and 5), exit-criteria check, report in `work/gates/phase-N.md`. The gate
+passes only if every exit criterion passes; 🧑 items not yet confirmed make it "pending
+owner". Details: `.claude/agents/orchestrator.md`. Before the first gate of a session,
+re-check the sources in `docs/ha-standards-2026.md` once and note changes there.
 
 ### 1.3 Rules that always apply
 - Sources of truth, in order: captured fixtures > `docs/lupusec-api-reference.md` > ioBroker code.
@@ -100,11 +90,11 @@ resolved or explicitly deferred.
 Tasks:
 1. 🧑 Owner answers decisions.md questions **Q2, Q3, Q7** (area 2, write-test device, GitHub
    names) and creates both GitHub repos: public, issues enabled, description, topics. The
-   owner pushes whenever Claude reports commits ready (CI needs them).
-2. Clone `reference/ioBroker.lupusec` at `3f0a48c`. Sparse-clone HA core's `.claude/skills`,
+   Claude pushes once the repos exist (CI needs it).
+2. Clone `reference/ioBroker.lupusec` at `3f0a48c`. Sparse-clone HA core's `.claude/skills` (as a read-only source),
    `AGENTS.md` and `script/scaffold/templates/integration/integration/quality_scale.yaml`.
 3. Vendor HA core's `ha-integration-knowledge`, `ha-quality-scale-verify` and `ha-review`
-   skills into `.claude/skills/` with an Apache-2.0 header and `NOTICE`. Required adaptations:
+   skills as plain Markdown into `docs/ha-core/` (no `.claude/skills/`), with an Apache-2.0 header and `NOTICE`. Required adaptations:
    - `homeassistant/components/<domain>` → `ha-lupusec-xt/custom_components/lupusec_xt`;
      `tests/components/<domain>` → `ha-lupusec-xt/tests`;
    - base branch `dev` → `main`;
@@ -165,9 +155,15 @@ Tasks:
    client session. Document in testing-strategy §3 which fixtures are needed (socket
    allowance, teardown without lingering tasks). If a real server does not work inside the
    harness, switch FakePanel to an in-process transport and document that.
-10. 🧑 `/capture-fixtures`: owner runs the read-only capture. Claude resolves API reference §8
+10. 🧑 Capture: the orchestrator checks the capture CLI and its redaction tests, then asks the
+    owner to create `.env` (`LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD`, optional `LUPUS_HTTPS=1`)
+    and print this command to run **in the owner's own terminal**, ideally with the ioBroker
+    adapter stopped:
+    `cd aiolupusec && uv run --env-file ../.env python -m aiolupusec.capture --out src/aiolupusec/testing/fixtures`.
+    The owner reviews the redacted files before commit (D-11). The owner runs the read-only capture. Claude resolves API reference §8
     from the data and updates both docs.
-11. 🧑 Optional write capture on one harmless device; confirms the hold window and whether a
+11. 🧑 Optional write capture (`--allow-write <device_id>`, a lamp plug only; never `--allow-arm`
+    unless the owner asks, with someone at home) on one harmless device; confirms the hold window and whether a
     second connection (camera) is tolerated.
 12. Synthetic fixtures for types the owner does not have (`synthetic: true`).
 13. Record the owner's answers and decisions D-2, D-3, D-10, D-11 in `docs/decisions.md`.
@@ -212,7 +208,7 @@ Slices:
 **Exit criteria:**
 - coverage ≥ 98 % line + branch; mypy strict clean;
 - every fixture has a contract snapshot;
-- the fresh-eyes verifier samples at least 5 parsing rules against ioBroker and the fixtures,
+- the gate samples at least 5 parsing rules against ioBroker and the fixtures,
   and all match.
 
 ---
@@ -297,7 +293,7 @@ Slices:
 ## Phase 4 — Full device coverage 🧑
 **Goal:** parity with ioBroker, every row in device-mapping §1–§7.
 
-Slices (reorder after Phase 0 shows what the owner has), each via `/add-device-type`:
+Slices (reorder after Phase 0 shows what the owner has), each as a device-type slice (see the orchestrator):
 1. Switch 24/48/53 + power/energy (48) + `auto_off` number + entity service `turn_on_for`
    (registered in `async_setup` via `async_register_platform_entity_service`).
 2. Light: 66 (dimmer or on/off), 74 (Hue HS + colour temperature + level).
@@ -308,7 +304,7 @@ Slices (reorder after Phase 0 shows what the owner has), each via `/add-device-t
 7. Config selects and switches (`sresp_*` per-field option sets, `always_off`, `bypass`, …).
 8. Camera (device-mapping §6: separate connection, stills cache, opt-in stream; test that
    polling continues while a stream is open).
-9. Run `parity-auditor` after slices 3, 6 and 9.
+9. Run `reviewer` scope `parity` after slices 3, 6 and 9.
 
 Then: 🧑 release library `0.1.0aN`, pin it in `manifest.json`, and pre-release the
 integration. The owner installs it via Settings → Marketplace → GitHub link, **with the
@@ -316,7 +312,7 @@ ioBroker adapter stopped** so two pollers do not overload the panel, and confirm
 devices behave.
 
 **Exit criteria:**
-- `parity-auditor`: 100 % of rows implemented or moved to §8 with a reason;
+- `reviewer` scope `parity`: 100 % of rows implemented or moved to §8 with a reason;
 - all command round-trip tests green;
 - owner confirmation recorded in `work/gates/phase-4.md`.
 
@@ -332,7 +328,7 @@ Tasks:
 - discovery: DHCP only if Phase 0 found a MAC OUI. If it is implemented, also
   `discovery-update-info`. Otherwise `exempt`, with the reason (⚠ VERIFY whether the
   Marketplace honours DHCP matchers of custom integrations);
-- docs for every `docs-*` rule (README sections as in `docs-writer`); migration guides from
+- docs for every `docs-*` rule (README sections per the `docs-*` rules); migration guides from
   ioBroker.lupusec and from core `lupusec`. The README is in English; German is covered by
   `translations/de.json`.
 

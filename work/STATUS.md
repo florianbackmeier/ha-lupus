@@ -8,8 +8,11 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 ## Done
 - Plan package created (2026-12-15).
 
+## Workflow (2026-12-15, D-12, D-13)
+Run `claude --agent orchestrator "Do Phase N"`. No skills or hooks. Claude may push (not force, tag, release, PR).
+
 ## Next
-- Phase 0, task 1: clone references, vendor HA core skills.
+- Phase 0, task 1: clone references, vendor HA core guidance into docs/ha-core/.
 
 ## Open questions for the owner
 See docs/decisions.md → "Open questions for the owner".

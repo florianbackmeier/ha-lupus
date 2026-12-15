@@ -68,6 +68,18 @@ Fixtures ship inside the library (`aiolupusec.testing`) so that the integration'
 use them. They are public on GitHub and PyPI. The owner reviews the redacted capture before
 the first commit that contains it.
 
+## D-12 — Claude may push, including main (accepted)
+CI feedback is part of every phase gate, so waiting for the owner to push stalls the loop.
+→ Claude may push. Anything destructive, tagging, releasing, publishing and PRs stay with the owner,
+enforced by the deny list in `.claude/settings.json`. Supersedes the "never push" part of the original
+rule 8.
+
+## D-13 — One orchestrator, no skills, no hooks (accepted)
+Subagents cannot spawn subagents, and skills and hooks added hops without adding safety.
+→ `claude --agent orchestrator` runs PLAN.md as the main session. Agents: `api-archaeologist`,
+`test-designer`, `reviewer` (scopes `ha`, `security`, `parity`). Safety rests on the deny list
+in `.claude/settings.json`. Vendored HA guidance lives in `docs/ha-core/` as Markdown.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 before Phase 0 task 3. The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0

@@ -34,16 +34,16 @@ everything tested.
    pending-state/hold window live in `aiolupusec`. The integration maps models to entities
    and handles HA concerns only. Never work around a library limitation in the
    integration; fix the library.
-6. **HA conventions** (details in the vendored `ha-integration-knowledge` skill):
+6. **HA conventions** (details in the vendored `docs/ha-core/`):
    `runtime_data`; `has_entity_name` with `translation_key`; main entity `name=None`; no
    user-configurable polling; no title field in the config flow; translated exceptions;
    `PARALLEL_UPDATES` set per platform; action enums in `services.py`; admin-only for
    security-relevant actions; translations shipped as `translations/*.json` (no
    `strings.json`); minimum HA 2026.11, Python 3.14.
 7. **One request in flight** to the panel at any time.
-8. **Git:** small Conventional Commits per slice. Never push, tag, release, publish or open a
-   PR. The owner does that, and `.claude/hooks/guard-bash.sh` enforces it. Tell the owner
-   when there is something to push. Never open issues or PRs on other people's repositories.
+8. **Git:** small Conventional Commits per slice. Claude may `git push` (including `main`),
+   but never force-pushes, tags, releases, publishes or opens a PR. The owner does those, and
+   the deny list in `.claude/settings.json` enforces it. Never open issues or PRs on other people's repositories.
 
 ## Commands
 ```bash
@@ -56,25 +56,21 @@ scripts/run-ha.sh               # real HA + FakePanel, dumps states to work/gate
 The HACS action needs the GitHub repo and a token, so it runs in CI only. Thresholds live in
 pyproject (`fail_under`) and `scripts/check_coverage.py`, nowhere else.
 
-## Agents and skills
+## Agents
+Run the project with `claude --agent orchestrator "Do Phase N"`. The orchestrator is the main
+session and does all orchestration, because subagents cannot spawn subagents. It follows
+PLAN.md and uses these subagents:
+
 | Name | Use it for |
 |---|---|
 | `api-archaeologist` | "How does ioBroker/the panel do X?" Returns facts with file:line and fixture references |
 | `test-designer` | Writing failing tests from the docs before implementation |
-| `ha-quality-reviewer` | HA conventions and quality-scale rules on a diff or a whole phase |
-| `security-reviewer` | Threat review: secrets, code handling, command injection, unsafe defaults |
-| `parity-auditor` | Device-mapping and ioBroker data points vs implemented entities |
-| `finding-verifier` | Double-check each review finding before fixing it |
-| `fresh-eyes-verifier` | Independent phase-gate verification in a clean worktree |
-| `docs-writer` | README, docs-* quality rules, migration guides |
-| `/phase-gate N` | Run the gate for phase N |
-| `/add-device-type T` | Vertical slice for one Lupus device type |
-| `/capture-fixtures` | Guide the owner through a safe panel capture |
+| `reviewer` | Read-only review; scope in the prompt: `ha`, `security` or `parity` |
 
 Run independent reviewers **in parallel**. Give every subagent the exact files and question
 it needs; subagents do not see this conversation. Subagents default to Sonnet. At phase
 gates, and for security reviews of auth or command code, spawn them with the Opus model.
-Follow the routing and loop limits in PLAN.md §1.1. Reviewers never modify files.
+Reviewers never modify files.
 
 ## Style
 Python 3.14 syntax (PEP 649 annotations, `except A, B:` allowed). ruff defaults plus HA's

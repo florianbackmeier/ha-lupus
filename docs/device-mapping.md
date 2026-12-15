@@ -1,7 +1,7 @@
 # Device and entity mapping — ioBroker data points → Home Assistant
 
 This is the target design for parity with ioBroker.lupusec, plus what Home Assistant can do
-better. Each row is one entity. The parity auditor (`.claude/agents/parity-auditor.md`)
+better. Each row is one entity. The `reviewer` agent with scope `parity` (`.claude/agents/reviewer.md`)
 checks the implementation against this file. If a row is deliberately not implemented, it
 moves to §6 with a reason.
 
