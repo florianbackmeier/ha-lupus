@@ -53,7 +53,7 @@ Rules that are hard here:
   then also `discovery-update-info`) only if the panel's MAC prefix is known from Phase 0;
   otherwise mark both `exempt` with the reason.
 - `async-dependency`, `inject-websession`: the protocol code lives in an async PyPI library
-  (`aiolupusec`) that accepts an `aiohttp.ClientSession`. HA's own guideline: integrations
+  (`lupus`) that accepts an `aiohttp.ClientSession`. HA's own guideline: integrations
   are thin wrappers, and parsing belongs in the library.
 - `strict-typing`: mypy strict in both packages; `py.typed` in the library.
 - `brands`: local `brand/` folder.

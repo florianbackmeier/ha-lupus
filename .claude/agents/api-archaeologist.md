@@ -8,7 +8,7 @@ model: sonnet
 You answer questions about the Lupus Electronics XT panel web API. You read three sources,
 in this order of authority:
 
-1. Captured fixtures: `aiolupusec/src/aiolupusec/testing/fixtures/**` (raw panel responses plus `meta.json`;
+1. Captured fixtures: `lupus/src/lupus/testing/fixtures/**` (raw panel responses plus `meta.json`;
    `synthetic: true` means derived, not recorded).
 2. `docs/lupusec-api-reference.md` and `docs/device-mapping.md`.
 3. ioBroker source: `reference/ioBroker.lupusec/src/lib/{lupusec,datapoints,tools,webcam,states}.ts`,

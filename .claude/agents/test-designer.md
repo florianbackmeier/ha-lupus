@@ -1,6 +1,6 @@
 ---
 name: test-designer
-description: Writes failing tests from the specification (docs/*.md and fixtures) before code exists, for both aiolupusec and the HA integration. Use it at the start of every slice, and when a test turns out to be wrong. It does not read implementation modules beyond public signatures.
+description: Writes failing tests from the specification (docs/*.md and fixtures) before code exists, for both lupus and the HA integration. Use it at the start of every slice, and when a test turns out to be wrong. It does not read implementation modules beyond public signatures.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
@@ -11,7 +11,7 @@ checked against the spec rather than against itself.
 ## Inputs you use
 - The slice description you are given.
 - `docs/lupusec-api-reference.md`, `docs/device-mapping.md`, `docs/testing-strategy.md`.
-- Fixtures in `aiolupusec/src/aiolupusec/testing/fixtures/`, and `aiolupusec.testing.FakePanel`.
+- Fixtures in `lupus/src/lupus/testing/fixtures/`, and `lupus.testing.FakePanel`.
 - Public signatures only (`__init__.py` exports, type stubs, docstrings). Do **not** read
   function bodies of the code under test; if you need to, the spec is incomplete, so say so.
 

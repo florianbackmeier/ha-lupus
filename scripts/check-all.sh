@@ -32,18 +32,18 @@ if [ -f "$root/pyproject.toml" ]; then
   run . uv sync --quiet --all-packages
 fi
 
-if [ "$only" != "--int" ] && [ -d "$root/aiolupusec" ]; then
-  run aiolupusec uv run --no-sync ruff check .
-  run aiolupusec uv run --no-sync ruff format --check .
-  run aiolupusec uv run --no-sync mypy src $(has_py aiolupusec/tests && echo tests)
-  tests_or_skeleton aiolupusec src/aiolupusec uv run --no-sync pytest -q -m "not live" --cov=aiolupusec --cov-branch --cov-report=term-missing
+if [ "$only" != "--int" ] && [ -d "$root/lupus" ]; then
+  run lupus uv run --no-sync ruff check .
+  run lupus uv run --no-sync ruff format --check .
+  run lupus uv run --no-sync mypy src $(has_py lupus/tests && echo tests)
+  tests_or_skeleton lupus src/lupus uv run --no-sync pytest -q -m "not live" --cov=lupus --cov-branch --cov-report=term-missing
 fi
 
 if [ "$only" != "--lib" ] && [ -d "$root/custom_components" ]; then
   run . uv run --no-sync ruff check custom_components tests
   run . uv run --no-sync ruff format --check custom_components tests
   run . uv run --no-sync mypy custom_components $(has_py tests && echo tests)
-  if tests_or_skeleton . custom_components/lupusec_xt uv run --no-sync pytest -q tests --cov=custom_components.lupusec_xt --cov-branch --cov-report=json:coverage.json; then
+  if tests_or_skeleton . custom_components/lupus uv run --no-sync pytest -q tests --cov=custom_components.lupus --cov-branch --cov-report=json:coverage.json; then
     [ -f "$root/coverage.json" ] && run . python3 scripts/check_coverage.py coverage.json
   fi
   # TODO(phase 0): translation completeness check (en/de keys equal, every translation_key present)

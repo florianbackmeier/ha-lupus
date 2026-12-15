@@ -11,14 +11,14 @@ never be armed, disarmed or switched by an automated run unless that is explicit
 | Parser unit tests | library | pytest, `hypothesis` | each `{WEB_MSG_*}` rule, conversions, clamping, malformed input |
 | Client tests | library | pytest + `aioresponses` | token handling, 401 → renew → retry once, timeouts, control-character JSON, serialization (never two requests in flight), redirects treated as errors, SSL options |
 | Fixture contract tests | library | syrupy | every captured panel response parses into the expected model (snapshot) |
-| Fake panel tests | library | `aiolupusec.testing.FakePanel` (aiohttp test server) | full read/write round trips: a write changes the next read; lag simulation for the hold window |
+| Fake panel tests | library | `lupus.testing.FakePanel` (aiohttp test server) | full read/write round trips: a write changes the next read; lag simulation for the hold window |
 | Integration tests | integration | `pytest-homeassistant` (official, version = HA version), syrupy `.ambr` | config, reauth, reconfigure and options flows; setup/unload; every platform via snapshot; actions; diagnostics; repairs; dynamic and stale devices; availability logging |
 | End-to-end (local) | integration | HA dev container + FakePanel, or the real panel (read-only) | the integration loads in a real HA instance and the UI shows the expected entities |
 | Live tests (opt-in) | library | `pytest -m live`, env `LUPUS_HOST/USER/PASSWORD` | the API reference still holds for the user's firmware. **Read-only by default** |
 
 ## 2. Fixtures: recorded truth
 
-1. Phase 0 builds a **capture CLI** in the library: `python -m aiolupusec.capture`. It reads
+1. Phase 0 builds a **capture CLI** in the library: `python -m lupus.capture`. It reads
    `LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD` and `LUPUS_HTTPS` from the environment only;
    there are no credential flags.
    - It calls every read endpoint once (including `deviceEditGet` and the other per-type forms
@@ -34,7 +34,7 @@ never be armed, disarmed or switched by an automated run unless that is explicit
    - A redaction test fails the build if a fixture contains an IPv4 or IPv6 address, a MAC
      address (`([0-9A-Fa-f]{2}[:-]){5}`), an e-mail address, `user:pass@` in a URL, a `+`
      followed by 8 or more digits, or a known secret string.
-2. Fixtures live in `aiolupusec/src/aiolupusec/testing/fixtures/<panel_model>_<firmware>/<endpoint>.txt`
+2. Fixtures live in `lupus/src/lupus/testing/fixtures/<panel_model>_<firmware>/<endpoint>.txt`
    plus `meta.json` (model, firmware, capture date, latency). They ship as package data, so
    the integration's tests can use them through the released library (D-11).
 3. Synthetic fixtures for device types the user does not own are derived from the
@@ -46,7 +46,7 @@ never be armed, disarmed or switched by an automated run unless that is explicit
    measures the hold window. Arm/disarm capture needs a separate flag, `--allow-arm`, and
    an interactive confirmation.
 
-## 3. FakePanel (shipped in the library as `aiolupusec.testing`)
+## 3. FakePanel (shipped in the library as `lupus.testing`)
 
 - It serves the recorded fixtures as its initial state and implements every endpoint in the
   API reference §3, including the token, Basic auth and `X-Token` checks.
@@ -55,7 +55,7 @@ never be armed, disarmed or switched by an automated run unless that is explicit
 - Fault injection knobs: `latency`, `apply_delay` (the panel shows the old value for N s),
   `fail_next(status=401|500|timeout)`, `garbage_json`, `token_ttl`, `concurrent_request_error`
   (returns an error if two requests overlap, to prove the client serializes).
-- `python -m aiolupusec.testing --port 8099 --fixtures <dir>` serves it over HTTP for
+- `python -m lupus.testing --port 8099 --fixtures <dir>` serves it over HTTP for
   `scripts/run-ha.sh` and manual testing.
 - The integration test suite uses it through a fixture. Tests do not mock the integration's
   internals; they drive HA and assert states (HA guideline "test through Home Assistant").

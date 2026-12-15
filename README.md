@@ -1,8 +1,8 @@
-# Lupus XT for Home Assistant
+# ha-lupus: Lupus XT for Home Assistant
 
 One repository with two packages:
-- `custom_components/lupusec_xt/` (+ `tests/`): the Home Assistant integration for Lupus Electronics XT alarm panels.
-- `aiolupusec/`: the async Python library it uses (published on PyPI).
+- `custom_components/lupus/` (+ `tests/`): the Home Assistant integration for Lupus Electronics XT alarm panels.
+- `lupus/`: the async Python library it uses (published on PyPI).
 
 The functional model is the ioBroker.lupusec adapter. The project is built by a Claude Code
 orchestrator following `PLAN.md`.

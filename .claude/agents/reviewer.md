@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, WebFetch
 model: sonnet
 ---
 
-You review `aiolupusec/` and `custom_components/` with `tests/`. You do not modify files and you never read
+You review `lupus/` and `custom_components/` with `tests/`. You do not modify files and you never read
 `.env`. Review only the scope you were given. Each finding needs a concrete failure
 scenario in one sentence; without one it is a SUGGESTION.
 
@@ -22,7 +22,7 @@ instead: rule, claimed status, verdict (pass/fail/unverified), evidence, fix.
 Read `docs/ha-core/` (vendored HA review and quality-scale guidance), `docs/ha-standards-2026.md`
 and `docs/device-mapping.md`. Rule text: https://contributors.home-assistant.io/core/quality-scale/rules/
 (read the exact wording before judging). Integration code is
-`custom_components/lupusec_xt/`, tests are `tests/`, base branch
+`custom_components/lupus/`, tests are `tests/`, base branch
 is `main`. Translations ship as `translations/*.json`, there is no `strings.json`.
 Checklist:
 - `has_entity_name`; main entity `name=None`; no names repeating the device name.
@@ -30,7 +30,7 @@ Checklist:
 - `PARALLEL_UPDATES` in every platform module (1 where commands exist).
 - Commands raise translated `HomeAssistantError` / `ServiceValidationError`.
 - `async_added_to_hass` / `async_will_remove_from_hass` are symmetrical.
-- No protocol logic in the integration (belongs in aiolupusec).
+- No protocol logic in the integration (belongs in lupus).
 - Coverage via `scripts/check_coverage.py`: per module > 95.0 %, `config_flow.py` 100 %.
 - hassfest: the Docker image from CLAUDE.md, or the latest CI run.
 

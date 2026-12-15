@@ -89,8 +89,14 @@ and CI also tests against that PyPI release. Integration tag `vX.Y.Z` makes a Gi
 library tag `aiolupusec-vX.Y.Z` only publishes to PyPI. ⚠ VERIFY HACS tolerates the extra
 tags and the library folder (check again when preparing the catalog PR in Phase 6).
 
+## D-15 — Names: repo `ha-lupus`, domain `lupus`, library `lupus` (accepted)
+Accepts D-2 with the owner's answer (domain `lupus`, display name "Lupus Electronics XT"; core has
+no `lupus` integration) and D-3 (PyPI name `lupus`, import `lupus`, folder `lupus/`, tags
+`lupus-vX.Y.Z`), and D-10 as answered. The GitHub repo is `ha-lupus`. Read `aiolupusec` in
+D-1/D-14 and `lupusec_xt` in D-2 as the new names. ⚠ VERIFY the PyPI name at the first upload.
+
 ## Open questions for the owner
-Q2, Q3 and Q7 before Phase 0 task 3. The rest before Phase 1 ends.
+Q2 and Q3 before Phase 0 task 3 (Q7, repo names, is answered in D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
    capture answers this automatically.)
 2. Is area 2 in use?
@@ -98,4 +104,4 @@ Q2, Q3 and Q7 before Phase 0 task 3. The rest before Phase 1 ends.
 4. Keep the core `lupusec` integration installed in parallel during migration, or remove it?
 5. Default mapping of Home1/Home2/Home3 → HA states (device-mapping §1.1): OK?
 6. Should SMS sending be included in v1.0?
-7. GitHub owner and repo names, and your codeowner handle.
+7. GitHub owner name and your codeowner handle (repo name: `ha-lupus`, see D-15).

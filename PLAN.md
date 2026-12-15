@@ -17,10 +17,10 @@ never only in chat.
 
 ```
 /                                 ← this repo = the GitHub repo HACS installs from
-├── custom_components/lupusec_xt/ ← the integration (HACS needs it at the repo root)
+├── custom_components/lupus/ ← the integration (HACS needs it at the repo root)
 ├── hacs.json, README.md, tests/  ← integration manifest for HACS, README, integration tests
-├── pyproject.toml                ← uv workspace root (members = ["aiolupusec"]), tooling for the integration
-├── aiolupusec/                   ← async PyPI library: pyproject.toml, src/aiolupusec/, tests/, NOTICE, CHANGELOG
+├── pyproject.toml                ← uv workspace root (members = ["lupus"]), tooling for the integration
+├── lupus/                   ← async PyPI library: pyproject.toml, src/lupus/, tests/, NOTICE, CHANGELOG
 ├── .github/workflows/            ← one CI for both packages (path filters), two release workflows
 ├── CLAUDE.md, PLAN.md, docs/, .claude/, scripts/
 ├── reference/                    ← read-only sources, gitignored
@@ -35,13 +35,13 @@ never only in chat.
 ```
 
 **Library ↔ integration wiring (D-1, superseded in part by D-14):**
-- Root `pyproject.toml` uses `[tool.uv.sources] aiolupusec = { workspace = true }`, so the
+- Root `pyproject.toml` uses `[tool.uv.sources] lupus = { workspace = true }`, so the
   integration is always tested against the library in the same commit.
-- `manifest.json` `requirements` always pins a **released** version (`aiolupusec==0.x.y`).
+- `manifest.json` `requirements` always pins a **released** version (`lupus==0.x.y`).
   A CI job also installs that pinned PyPI version and runs the integration tests against it.
 - Anything the owner installs on real HA needs a library pre-release first.
 - Tags: `vX.Y.Z` = integration (GitHub release, `manifest.version == tag`);
-  `aiolupusec-vX.Y.Z` = library (PyPI trusted publishing only, no GitHub release).
+  `lupus-vX.Y.Z` = library (PyPI trusted publishing only, no GitHub release).
   ⚠ VERIFY that HACS ignores non-release tags.
 
 ## 1. Working method (applies to every phase)
@@ -53,7 +53,7 @@ power"). Each slice goes through:
 1. **Spec check:** `api-archaeologist` confirms the behaviour from fixtures and ioBroker with
    line numbers. Contradictions are fixed in `docs/` first.
 2. **Tests first:** `test-designer` writes failing tests. It gets only the spec excerpt and
-   the public signatures (`python -c "import inspect, aiolupusec; …"`), and lists every file
+   the public signatures (`python -c "import inspect, lupus; …"`), and lists every file
    it read. Reject the run if it read implementation bodies. **Only `test-designer` edits
    test files.** The main session may touch `tests/` only for `conftest.py` wiring; check
    `git diff --stat` before each commit.
@@ -95,37 +95,37 @@ resolved or explicitly deferred.
 
 Tasks:
 1. 🧑 Owner answers decisions.md questions **Q2, Q3, Q7** (area 2, write-test device, GitHub
-   names) and creates the GitHub repo: public, issues enabled, description, topics. The
+   names) and creates the GitHub repo `ha-lupus`: public, issues enabled, description, topics. The
    Claude pushes once the repo exists (CI needs it).
 2. Clone `reference/ioBroker.lupusec` at `3f0a48c`. Sparse-clone HA core's `.claude/skills` (as a read-only source),
    `AGENTS.md` and `script/scaffold/templates/integration/integration/quality_scale.yaml`.
 3. Vendor HA core's `ha-integration-knowledge`, `ha-quality-scale-verify` and `ha-review`
    skills as plain Markdown into `docs/ha-core/` (no `.claude/skills/`), with an Apache-2.0 header and `NOTICE`. Required adaptations:
-   - `homeassistant/components/<domain>` → `custom_components/lupusec_xt`;
+   - `homeassistant/components/<domain>` → `custom_components/lupus`;
      `tests/components/<domain>` → `tests`;
    - base branch `dev` → `main`;
    - remove `.strict-typing` / `mypy.ini` / `script.hassfest -p mypy_config` (strict = `[tool.mypy] strict = true`);
    - remove the "regenerate translations from strings.json" step;
    - docs source = the repo README, not home-assistant.io;
-   - brands = local `custom_components/lupusec_xt/brand/`, not the brands repo;
+   - brands = local `custom_components/lupus/brand/`, not the brands repo;
    - `prek` / `script.hassfest` → `scripts/check-all.sh` and the hassfest Docker image;
    - delete every instruction to start subagents (the caller does that).
-4. Scaffold `aiolupusec/` as a uv workspace member:
+4. Scaffold `lupus/` as a uv workspace member:
    - `pyproject.toml` (uv, hatchling, `requires-python = ">=3.14.2"`, `.python-version` `3.14.2`);
    - dev dependencies: ruff, mypy, pytest, pytest-asyncio, aioresponses, syrupy, hypothesis,
      coverage, mutmut;
    - loose runtime dependencies (`aiohttp>=3.11`, no upper pins);
    - `[tool.coverage.report] fail_under = 98`, branch coverage;
    - pytest markers `live`;
-   - `src/aiolupusec/py.typed`, `src/aiolupusec/testing/` (FakePanel package with
+   - `src/lupus/py.typed`, `src/lupus/testing/` (FakePanel package with
      `fixtures/` as package data);
    - `NOTICE` with ioBroker's MIT notice; `CHANGELOG.md` (Keep a Changelog); `SECURITY.md`;
      `CODEOWNERS`; Renovate config (GitHub Actions SHA pins, dependencies);
    - Actions: lint, type check, tests with coverage, and a release workflow
-     triggered by tags `aiolupusec-v*` (build → PyPI trusted publishing, no GitHub release). All actions pinned to SHAs, with
+     triggered by tags `lupus-v*` (build → PyPI trusted publishing, no GitHub release). All actions pinned to SHAs, with
      minimal `permissions:`.
 5. Scaffold the integration at the repo root:
-   - `custom_components/lupusec_xt/`: manifest with `version`, `issue_tracker`, `codeowners`,
+   - `custom_components/lupus/`: manifest with `version`, `issue_tracker`, `codeowners`,
      `iot_class: local_polling`, `integration_type: hub`, `config_flow: true`,
      `requirements: []` until the first library release;
    - `hacs.json`: `name`, `homeassistant: "2026.11.0"`, `render_readme: true`;
@@ -155,8 +155,8 @@ Tasks:
    - one request in flight, taken **per request**;
    - control-character cleanup.
 8. **Capture CLI** on top of it (testing-strategy §2), with redaction tests. Fixtures are
-   stored under `src/aiolupusec/testing/fixtures/`.
-9. **Harness spike:** FakePanel as an HTTP server (`python -m aiolupusec.testing --port 8099`),
+   stored under `src/lupus/testing/fixtures/`.
+9. **Harness spike:** FakePanel as an HTTP server (`python -m lupus.testing --port 8099`),
    plus one integration test that loads a dummy config entry against it through HA's shared
    client session. Document in testing-strategy §3 which fixtures are needed (socket
    allowance, teardown without lingering tasks). If a real server does not work inside the
@@ -165,7 +165,7 @@ Tasks:
     owner to create `.env` (`LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD`, optional `LUPUS_HTTPS=1`)
     and print this command to run **in the owner's own terminal**, ideally with the ioBroker
     adapter stopped:
-    `cd aiolupusec && uv run --env-file ../.env python -m aiolupusec.capture --out src/aiolupusec/testing/fixtures`.
+    `cd lupus && uv run --env-file ../.env python -m lupus.capture --out src/lupus/testing/fixtures`.
     The owner reviews the redacted files before commit (D-11). The owner runs the read-only capture. Claude resolves API reference §8
     from the data and updates both docs.
 11. 🧑 Optional write capture (`--allow-write <device_id>`, a lamp plug only; never `--allow-arm`
@@ -186,7 +186,7 @@ Tasks:
 ---
 
 ## Phase 1 — Library: read path
-**Goal:** `aiolupusec` reads everything ioBroker reads, into typed models.
+**Goal:** `lupus` reads everything ioBroker reads, into typed models.
 
 Slices:
 1. **Harden transport:** token TTL + renew on 401 with one retry; typed exceptions
