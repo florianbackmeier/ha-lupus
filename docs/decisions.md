@@ -111,6 +111,24 @@ D-1/D-14 and `lupusec_xt` in D-2 as the new names. ⚠ VERIFY the PyPI name at t
 - **Dev tooling:** `aioresponses` dropped (incompatible with aiohttp 3.14); library tests run
   with `-p no:pytest_homeassistant`.
 
+## D-17 — Phase 0 security review: deferred items (accepted)
+Opus `security` review of Phase 0 (2026-12-15). Fixed in Phase 0: redaction gaps (free-text
+repeats of names, phone and IPv4 forms, key families, token learned mid-capture, meta.json leak
+check), capture hardening (sample clamp, logout, no tracebacks), deny list, release environment,
+uv pin. Deferred, with the phase that owns them:
+- **Phase 1:** on 401 with a cached token, drop the token and retry once before raising
+  `LupusAuthenticationError`; `logout()` should not fetch a new token just to log out.
+- **Phase 3 (config flow):** TLS. HTTPS panels are self-signed and `verify_ssl` defaults to
+  `False`, which lets a LAN attacker read the Basic-auth header. Prefer trust-on-first-use
+  certificate pinning (`aiohttp.Fingerprint`, fingerprint stored in the entry) over a plain
+  off switch, and warn when plain HTTP is chosen. Unique ID plus `already_configured`
+  (a duplicate entry breaks the one-request-in-flight rule). Log out after the config-flow
+  probe and before raising `ConfigEntryNotReady`/`ConfigEntryAuthFailed`. Do not send the
+  password back as a suggested value; use a password selector.
+- **Later:** `python -m lupus.testing` may refuse non-loopback `--host` without a flag.
+- **Owner (GitHub):** protect tags `v*` and `lupus-v*` with a ruleset; create the `release`
+  and `pypi` environments with required reviewers.
+
 ## Open questions for the owner
 Q2 and Q3 are still open and block Phase 0 task 11 (write capture); Q7 is answered in D-15 (owner login `florianbackmeier`, used as codeowner). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0

@@ -51,6 +51,8 @@ READ_ONLY_ENDPOINTS: frozenset[str] = frozenset(
 )
 """Every endpoint (full path) the capture may call; all of them read state only."""
 
+MAX_SAMPLES = 20
+
 _DEVICE_LISTS = (
     ("deviceListGet", "senrows"),
     ("deviceListPSSGet", "pssrows"),
@@ -63,16 +65,23 @@ class CaptureError(Exception):
 
 
 async def _read(
-    client: LupusClient, method: str, endpoint: str, form: Mapping[str, str | int]
+    client: LupusClient,
+    method: str,
+    endpoint: str,
+    form: Mapping[str, str | int],
+    redactor: Redactor | None = None,
 ) -> RawResponse | None:
     if endpoint not in READ_ONLY_ENDPOINTS:
         raise CaptureError(f"{endpoint} is not a read-only endpoint")
     try:
-        return await client.request_raw(
+        response = await client.request_raw(
             method, endpoint, form or None, check_status=False
         )
     except LupusConnectionError:
         return None
+    if redactor is not None and client.token:
+        redactor.add_secret(client.token)
+    return response
 
 
 def _rows(raw: bytes, key: str) -> list[dict[str, Any]]:
@@ -143,12 +152,10 @@ async def run_capture(
         for method in allowed:
             timings: list[float] = []
             response = None
-            for _ in range(max(samples, 1)):
+            for _ in range(min(max(samples, 1), MAX_SAMPLES)):
                 started = clock()
-                response = await _read(client, method, endpoint, form)
+                response = await _read(client, method, endpoint, form, redactor)
                 timings.append(round((clock() - started) * 1000, 1))
-            if client.token:
-                redactor.add_secret(client.token)
             latency[stem], methods[stem] = timings, method
             if response is None:
                 if stem == "panelCondGet":
@@ -167,7 +174,9 @@ async def run_capture(
             if types and dev_type not in types:
                 continue
             stem = f"{name}__{placeholders[raw]}"
-            response = await _read(client, "POST", f"/action/{name}", {"id": raw})
+            response = await _read(
+                client, "POST", f"/action/{name}", {"id": raw}, redactor
+            )
             methods[stem] = "POST"
             status[stem] = "error" if response is None else response.status
             if response is not None and 200 <= response.status < 300:
@@ -186,21 +195,23 @@ async def run_capture(
         except LupusConnectionError:
             status[stem] = "error"
             continue
+        if client.token:
+            redactor.add_secret(client.token)
         status[stem] = response.status
         bodies[stem] = response.body
 
+    # Two passes: a name learned from one body is also removed from free text in the others.
+    texts = {s: b.decode("utf-8", errors="surrogateescape") for s, b in bodies.items()}
+    for _ in range(2):
+        texts = {stem: redactor.redact(text) for stem, text in texts.items()}
     redacted: dict[str, bytes] = {}
-    for stem, body in bodies.items():
-        text = redactor.redact(body.decode("utf-8", errors="surrogateescape"))
+    for stem, text in texts.items():
         found = redactor.leaks(text)
         if found:
             raise CaptureError(f"redaction left {', '.join(found)} in {stem}")
         redacted[stem] = text.encode("utf-8", errors="surrogateescape")
 
-    folder = out_dir / re.sub(r"[^A-Za-z0-9.+-]", "_", f"{model}_{firmware}")
-    folder.mkdir(parents=True, exist_ok=True)
-    for stem, body in redacted.items():
-        (folder / f"{stem}.txt").write_bytes(body)
+    name = re.sub(r"[^A-Za-z0-9.+-]", "_", f"{model}_{firmware}")
     meta = {
         "model": model,
         "firmware": firmware,
@@ -210,7 +221,15 @@ async def run_capture(
         "method": methods,
         "latency_ms": latency,
     }
-    (folder / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    meta_text = json.dumps(meta, indent=2) + "\n"
+    found = redactor.leaks(meta_text + name)
+    if found:
+        raise CaptureError(f"--model/--firmware contain {', '.join(found)}")
+    folder = out_dir / name
+    folder.mkdir(parents=True, exist_ok=True)
+    for stem, body in redacted.items():
+        (folder / f"{stem}.txt").write_bytes(body)
+    (folder / "meta.json").write_text(meta_text)
     return folder
 
 
@@ -245,14 +264,17 @@ async def _capture_from_settings(
             session, host, user, password, https=https, verify_ssl=verify_ssl
         )
         redactor = Redactor([password, user, host])
-        folder = await run_capture(
-            client,
-            Path(args.out),
-            redactor=redactor,
-            samples=args.samples,
-            model=args.model,
-            firmware=args.firmware,
-        )
+        try:
+            folder = await run_capture(
+                client,
+                Path(args.out),
+                redactor=redactor,
+                samples=args.samples,
+                model=args.model,
+                firmware=args.firmware,
+            )
+        finally:
+            await client.logout()
     return sorted(path.name for path in folder.iterdir())
 
 
@@ -276,6 +298,10 @@ def main(
         names = asyncio.run(_capture_from_settings(settings, args))
     except (CaptureError, LupusError) as err:
         print(f"error: {err}", file=sys.stderr)
+        return 1
+    except Exception as err:
+        # A traceback could show the host from the environment.
+        print(f"error: unexpected {type(err).__name__}", file=sys.stderr)
         return 1
     print("\n".join(names))
     return 0

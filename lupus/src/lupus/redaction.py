@@ -21,8 +21,8 @@ import re
 from collections.abc import Callable, Iterable
 from urllib.parse import quote
 
-_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
-IPV4 = re.compile(rf"(?<![\w.]){_OCTET}(?:\.{_OCTET}){{3}}(?![\w.])")
+_OCTET = r"(?:25[0-5]|2[0-4]\d|[01]?\d?\d)"
+IPV4 = re.compile(rf"(?<![\w.]){_OCTET}(?:\.{_OCTET}){{3}}(?!\w)(?!\.\d)")
 _H = r"[0-9A-Fa-f]{1,4}"
 IPV6 = re.compile(
     rf"(?<![\w:])(?:(?:{_H}:){{7}}{_H}"
@@ -31,7 +31,9 @@ IPV6 = re.compile(
 MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 URL_CREDENTIALS = re.compile(r"(?P<scheme>[A-Za-z][\w+.-]*://)[^/\s:@\"]+:[^/\s@\"]*@")
-PHONE = re.compile(r"\+\d{8,}")
+PHONE = re.compile(
+    r"\+\d[\d ./-]{6,}\d|(?<!\w)(?:00\d[\d ./-]{5,}\d|0\d{2,4}[ /-]\d{5,})"
+)
 PLACEHOLDER_NAME = re.compile(r"Device \d+")
 PHONE_PLACEHOLDER = re.compile(r"\+49000000\d{3}(?!\d)")
 JSON_STRING_VALUE = re.compile(
@@ -39,6 +41,22 @@ JSON_STRING_VALUE = re.compile(
 )
 
 _SECRET_KEY_PARTS = (
+    "pin",
+    "puk",
+    "code",
+    "key",
+    "auth",
+    "cred",
+    "ssid",
+    "wifi",
+    "apn",
+    "account",
+    "ddns",
+    "domain",
+    "dns",
+    "server",
+    "mail",
+    "host",
     "pass",
     "pwd",
     "token",
@@ -48,9 +66,9 @@ _SECRET_KEY_PARTS = (
     "smstext",
     "message",
 )
-_PHONE_KEY_PARTS = ("phone", "mobile", "tel")
-_SERIAL_KEY_PARTS = ("serial", "uid", "mac", "imei", "imsi", "iccid")
-_NAME_KEYS = ("name", "sname")
+_PHONE_KEY_PARTS = ("phone", "mobile", "tel", "number", "sms", "contact", "receiver")
+_SERIAL_KEY_PARTS = ("serial", "uid", "mac", "imei", "imsi", "iccid", "addr", "hwaddr")
+_NAME_KEY = re.compile(r"s?name\d*|.+_name")
 
 
 class Redactor:
@@ -71,12 +89,17 @@ class Redactor:
         self._seen: dict[tuple[str, str], str] = {}
         self._placeholders: set[str] = set()
 
-    def _placeholder(self, kind: str, raw: str, template: str) -> str:
+    def _placeholder(
+        self, kind: str, raw: str, template: str, *, learn: bool = False
+    ) -> str:
         key = (kind, raw)
         if key not in self._seen:
             self._counters[kind] = self._counters.get(kind, 0) + 1
             self._seen[key] = template.format(n=self._counters[kind])
             self._placeholders.add(self._seen[key])
+            if learn and len(raw) >= 4:
+                # Free text elsewhere (log lines) repeats these values; remove them there too.
+                self._identifiers[raw] = self._seen[key]
         return self._seen[key]
 
     def add_secret(self, secret: str) -> None:
@@ -86,7 +109,12 @@ class Redactor:
 
     def leaks(self, text: str) -> list[str]:
         """``find_leaks`` with this redactor's own secrets."""
-        return find_leaks(text, self._secrets)
+        found = find_leaks(text, self._secrets)
+        if any(
+            raw in text and raw not in self._placeholders for raw in self._identifiers
+        ):
+            found.append("known-value")
+        return found
 
     def add_identifier(self, raw: str) -> str:
         """Register a device id or serial and return its placeholder ``dev-N``.
@@ -108,18 +136,20 @@ class Redactor:
             or PLACEHOLDER_NAME.fullmatch(value)
         ):
             return match[0]
-        if name in _NAME_KEYS:
-            replacement = self._placeholder("name", value, "Device {n}")
+        if _NAME_KEY.fullmatch(name):
+            replacement = self._placeholder("name", value, "Device {n}", learn=True)
         elif any(part in name for part in _SECRET_KEY_PARTS):
             replacement = "redacted"
         elif any(part in name for part in _PHONE_KEY_PARTS):
-            replacement = self._placeholder("phone", value, "+49000000{n:03d}")
+            replacement = self._placeholder(
+                "phone", value, "+49000000{n:03d}", learn=True
+            )
         elif "url" in name:
             replacement = self._placeholder(
-                "url", value, "http://camera-{n}.invalid/stream"
+                "url", value, "http://camera-{n}.invalid/stream", learn=True
             )
         elif any(part in name for part in _SERIAL_KEY_PARTS):
-            replacement = self._placeholder("serial", value, "serial-{n}")
+            replacement = self._placeholder("serial", value, "serial-{n}", learn=True)
         else:
             return match[0]
         return f'{match["key"]}{replacement}"'
@@ -157,7 +187,7 @@ class Redactor:
         return lambda match: self._placeholder(kind, match[0], template)
 
     def _phone(self, match: re.Match[str]) -> str:
-        if PHONE_PLACEHOLDER.fullmatch(match[0]):
+        if PHONE_PLACEHOLDER.fullmatch(match[0].strip()):
             return match[0]
         return self._placeholder("phone", match[0], "+49000000{n:03d}")
 
@@ -166,7 +196,7 @@ def find_leaks(text: str, secrets: Iterable[str] = ()) -> list[str]:
     """Names of the leak categories found in ``text``; empty if clean.
 
     Categories: ``ipv4``, ``ipv6``, ``mac``, ``email``, ``url-credentials``, ``phone``
-    (a ``+`` followed by 8 or more digits, except ``+49000000NNN`` placeholders) and
+    (``+`` or ``00`` plus 8 or more digits, optionally split by spaces, dots, dashes or slashes, or a national number such as ``0171 2345678``; except ``+49000000NNN`` placeholders) and
     ``secret`` (a literal from ``secrets``). The result never contains the leaked value.
     """
     leaks: list[str] = []

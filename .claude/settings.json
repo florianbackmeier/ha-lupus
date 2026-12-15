@@ -16,7 +16,17 @@
       "Bash(gh release*)",
       "Bash(gh issue create*)",
       "Bash(uv publish*)",
-      "Bash(twine*)"
+      "Bash(twine*)",
+      "Bash(git push *refs/tags*)",
+      "Bash(git push *:refs/*)",
+      "Bash(git push * +*)",
+      "Bash(git push * -f)",
+      "Bash(git push --mirror*)",
+      "Bash(git push --delete*)",
+      "Bash(git push * --delete*)",
+      "Bash(gh workflow run*)",
+      "Bash(* .env*)",
+      "Bash(*/.env*)"
     ]
   }
 }

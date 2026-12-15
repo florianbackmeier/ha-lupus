@@ -38,3 +38,12 @@ def test_redacting_the_synthetic_device_list_keeps_control_characters(
     text = (FIXTURES_DIR / "synthetic_xt2" / "deviceListGet.txt").read_bytes().decode()
     assert text.count(control) > 0
     assert Redactor().redact(text).count(control) == text.count(control)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [pytest.param(p, id=str(p.relative_to(FIXTURES_DIR))) for p in FIXTURE_FILES],
+)
+def test_redacting_a_fixture_changes_nothing(path: Path) -> None:
+    text = path.read_bytes().decode()
+    assert Redactor().redact(text) == text

@@ -18,6 +18,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
       - run: uv sync --all-packages --locked
       - run: scripts/check-all.sh --lib
   integration:
@@ -28,6 +30,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
       - run: uv sync --all-packages --locked
       - run: scripts/check-all.sh --int --no-hassfest
   ha-matrix:
@@ -46,6 +50,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
       - name: Run the tests against this Home Assistant version
         env:
           HA: ${{ matrix.ha }}
