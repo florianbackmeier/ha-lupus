@@ -181,6 +181,11 @@ A `LupusOverloadError` stops the slow cycle at once and propagates with `retry_a
 (capped at 300 s), so the integration can back off instead of sending the rest of the
 cycle to a struggling panel. What the cycle already read is kept.
 
+## D-24 — `deviceEditPost` sends the whole ssform (accepted, Phase 2)
+ioBroker drops ssform fields whose value is `0`, `false` or `""`. A browser submits the whole
+form, and a dropped zero could silently reset a setting, so `build_device_edit_form` keeps
+every field. ⚠ VERIFY on hardware; writes stay untested on the owner's panel (D-18).
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
