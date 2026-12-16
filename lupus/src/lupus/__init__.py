@@ -11,7 +11,8 @@ from .exceptions import (
     LupusResponseError,
     LupusTimeoutError,
 )
-from .panel import LupusPanel
+from .panel import LupusPanel, SmsProvider
+from .pending import PendingEvent, PendingKind
 
 __all__ = [
     "LupusAuthenticationError",
@@ -23,6 +24,9 @@ __all__ = [
     "LupusPanel",
     "LupusResponseError",
     "LupusTimeoutError",
+    "PendingEvent",
+    "PendingKind",
     "RawResponse",
+    "SmsProvider",
     "clean_json_text",
 ]

@@ -1,19 +1,44 @@
-"""An HTTP fake of the panel (testing-strategy §3). Read endpoints only in Phase 0."""
+"""An HTTP fake of the panel (testing-strategy §3), including stateful writes."""
 
 import asyncio
 import base64
 import json
 import secrets
 import time
+import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from aiohttp import web
+
+from lupus.client import clean_json_text
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 DEFAULT_FIXTURE = "synthetic_xt2"
 _OWN_ENDPOINTS = frozenset({"tokenGet", "logout"})
+WRITE_ENDPOINTS = frozenset(
+    {
+        "panelCondPost",
+        "haExecutePost",
+        "deviceSwitchDimmerPost",
+        "deviceEditShutterPost",
+        "deviceEditThermoPost",
+        "deviceEditMeterPost",
+        "deviceEditPost",
+        "deviceDoUPICPost",
+        "nukiCmd",
+        "sendSMSPost",
+        "smsgwTestPost",
+    }
+)
+_WRITE_OK = {"result": 1, "message": ""}
+_REQUIRED_FIELDS = {
+    "panelCondPost": ("area", "mode"),
+    "haExecutePost": ("exec",),
+    "deviceEditPost": ("id",),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +79,7 @@ class FakePanel:
     password: str = "pass"  # noqa: S105
     token_ttl: float | None = None
     latency: float = 0.0
+    apply_delay: float = 0.0
     concurrent_request_error: bool = False
     request_log: list[LoggedRequest] = field(default_factory=list)
     max_concurrent: int = 0
@@ -64,6 +90,13 @@ class FakePanel:
     _failures: list[int] = field(default_factory=list, init=False, repr=False)
     _in_flight: int = field(default=0, init=False, repr=False)
     _files: dict[str, bytes] = field(default_factory=dict, init=False, repr=False)
+    writes: list[LoggedRequest] = field(default_factory=list)
+    _write_results: list[tuple[int, str | None]] = field(
+        default_factory=list, init=False, repr=False
+    )
+    _timers: list[asyncio.TimerHandle] = field(
+        default_factory=list, init=False, repr=False
+    )
     _endpoint_faults: dict[str, list[tuple[int, dict[str, str]]]] = field(
         default_factory=dict, init=False, repr=False
     )
@@ -90,6 +123,9 @@ class FakePanel:
 
     async def stop(self) -> None:
         """Stop serving and release the socket. Safe to call twice."""
+        for timer in self._timers:
+            timer.cancel()
+        self._timers.clear()
         runner, self._runner = self._runner, None
         if runner is not None:
             await runner.cleanup()
@@ -132,6 +168,106 @@ class FakePanel:
         """Drop every queued failure."""
         self._failures.clear()
         self._endpoint_faults.clear()
+        self._write_results.clear()
+
+    def write_result(
+        self, result: int, *, times: int = 1, endpoint: str | None = None
+    ) -> None:
+        """Answer the next ``times`` writes with ``result`` and apply nothing."""
+        self._write_results.extend([(result, endpoint)] * times)
+
+    def _document(self, name: str) -> dict[str, Any]:
+        return dict(json.loads(clean_json_text(self._files[name].decode())))
+
+    def _store(self, name: str, document: Mapping[str, object]) -> None:
+        self._files[name] = json.dumps(document).encode()
+
+    def _apply(self, change: Any, *args: Any) -> None:
+        if self.apply_delay > 0:
+            loop = asyncio.get_running_loop()
+            self._timers.append(loop.call_later(self.apply_delay, change, *args))
+        else:
+            change(*args)
+
+    def _set_mode(self, area: str, mode: str) -> None:
+        document = self._document("panelCondGet")
+        document["forms"][f"pcondform{area}"]["mode"] = mode
+        document["updates"][f"mode_a{area}"] = f"{{AREA_MODE_{mode}}}"
+        self._store("panelCondGet", document)
+
+    def _set_switch(self, area: int, zone: int, on: bool) -> None:
+        token, other = (
+            ("{WEB_MSG_PSS_ON}", "{WEB_MSG_PSS_OFF}")
+            if on
+            else ("{WEB_MSG_PSS_OFF}", "{WEB_MSG_PSS_ON}")
+        )
+        for name, key in (
+            ("deviceListGet", "senrows"),
+            ("deviceListPSSGet", "pssrows"),
+        ):
+            if name not in self._files:
+                continue
+            document = self._document(name)
+            changed = False
+            for row in document.get(key, []):
+                if (int(row.get("area", 0)), int(row.get("zone", -1))) != (area, zone):
+                    continue
+                changed = True
+                if key == "senrows":
+                    row["status_ex"] = "1" if on else "0"
+                    row["status"] = str(row.get("status", "")).replace(
+                        "{WEB_MSG_DIMMER_ON}" if not on else "{WEB_MSG_DIMMER_OFF}",
+                        "{WEB_MSG_DIMMER_ON}" if on else "{WEB_MSG_DIMMER_OFF}",
+                    )
+                else:
+                    status = str(row.get("status", "")).replace(other, token)
+                    row["status"] = status if token in status else f"{token} {status}"
+            if changed:
+                self._store(name, document)
+
+    def _set_ssform(self, form: dict[str, str]) -> None:
+        """Store a posted settings form, keeping the integer type of numeric settings."""
+        name = f"deviceEditGet__{form['id']}"
+        previous: Mapping[str, Any] = {}
+        if name in self._files:
+            previous = self._document(name).get("forms", {}).get("ssform", {})
+        stored: dict[str, Any] = {}
+        for key, value in form.items():
+            was = previous.get(key)
+            numeric = value.lstrip("-").isdigit()
+            keep_int = isinstance(was, int) and not isinstance(was, bool) and numeric
+            stored[key] = int(value) if keep_int else value
+        self._store(name, {"forms": {"ssform": stored}})
+
+    def _execute(self, query: str) -> None:
+        values = {
+            k: v[0]
+            for k, v in urllib.parse.parse_qs(query, keep_blank_values=True).items()
+        }
+        if "sw" in values and values["sw"] in ("on", "off"):
+            self._apply(
+                self._set_switch,
+                int(values["a"]),
+                int(values["z"]),
+                values["sw"] == "on",
+            )
+
+    def _write(self, name: str, form: dict[str, str]) -> web.Response:
+        if self._write_results:
+            result, only = self._write_results[0]
+            if only is None or only == name:
+                self._write_results.pop(0)
+                return self._json({"result": result, "message": "nope"})
+        required = _REQUIRED_FIELDS.get(name, ())
+        if any(field not in form for field in required):
+            return web.Response(status=400)
+        if name == "panelCondPost":
+            self._apply(self._set_mode, form["area"], form["mode"])
+        elif name == "haExecutePost":
+            self._execute(form["exec"])
+        elif name == "deviceEditPost":
+            self._apply(self._set_ssform, form)
+        return self._json(_WRITE_OK)
 
     def _expected_auth(self) -> str:
         pair = f"{self.username}:{self.password}".encode()
@@ -183,6 +319,19 @@ class FakePanel:
             return web.Response(status=status, headers=headers)
         if self._failures:
             return web.Response(status=self._failures.pop(0))
+        if name in WRITE_ENDPOINTS:
+            if request.method != "POST":
+                return web.Response(status=404)
+            self.writes.append(
+                LoggedRequest(
+                    request.method,
+                    f"/action/{name}",
+                    form,
+                    dict(request.headers),
+                    200,
+                )
+            )
+            return self._write(name, form)
         if name == "logout":
             self._tokens.pop(request.headers.get("X-Token", ""), None)
             return self._json({"result": 1})
