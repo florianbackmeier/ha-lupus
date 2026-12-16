@@ -10,3 +10,7 @@ All notable changes to the library are documented here, following
   control-character cleanup.
 - `python -m lupus.capture`: read-only capture of panel responses with redaction.
 - `lupus.testing.FakePanel`: HTTP fake of the panel (read endpoints).
+
+### Fixed
+- HTTPS to panels that only offer RSA key exchange failed during the TLS handshake.
+- The capture tool now says why the panel could not be reached.
