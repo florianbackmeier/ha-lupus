@@ -129,12 +129,26 @@ uv pin. Deferred, with the phase that owns them:
 - **Owner (GitHub):** protect tags `v*` and `lupus-v*` with a ruleset; create the `release`
   and `pypi` environments with required reviewers.
 
+## D-18 — Owner answers Q2 and Q3 (accepted, 2026-12-16)
+- **Q2, area 2:** the owner's panel does not use it, but other users may. Area 2 is therefore
+  supported like area 1 and must be covered by synthetic fixtures and tests (device-mapping
+  §1.1 incl. the triggered matrix), never by hardware data. The "create the area 2 alarm
+  entity only if in use" signal stays ⚠ VERIFY: the owner's capture shows what an unused
+  area 2 looks like (`pcondform2`), but not what a used one looks like.
+- **Q3, write-test device:** none available. PLAN Phase 0 tasks 11 (write capture) is
+  **dropped**; `--allow-write` is not built. Consequences: the write model (API reference §6)
+  stays "what ioBroker does" and is covered by FakePanel tests only, and the D-8 hold window
+  keeps its default of 10 s (⚠ VERIFY, untuned). Whether a second connection (camera) is
+  tolerated while polling (§8 item 12) also stays unconfirmed by hardware. Arm/disarm and
+  switching are never tested on the owner's panel; everything that writes is marked
+  "untested on hardware" in the support table until a user reports otherwise.
+
 ## Open questions for the owner
-Q2 and Q3 are still open and block Phase 0 task 11 (write capture); Q7 is answered in D-15 (owner login `florianbackmeier`, used as codeowner). The rest before Phase 1 ends.
+Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
    capture answers this automatically.)
-2. Is area 2 in use?
-3. Which harmless device may the capture CLI switch for the write test?
+2. Is area 2 in use? **Answered (D-18): not by the owner, but other users may use it.**
+3. Which harmless device may the capture CLI switch for the write test? **Answered (D-18): none available.**
 4. Keep the core `lupusec` integration installed in parallel during migration, or remove it?
 5. Default mapping of Home1/Home2/Home3 → HA states (device-mapping §1.1): OK?
 6. Should SMS sending be included in v1.0?

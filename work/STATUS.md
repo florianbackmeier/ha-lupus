@@ -19,18 +19,18 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - `scripts/check-all.sh` green locally: library 446 tests / 99 %, integration 23 tests / 100 % per module. hassfest NOT run (no Docker daemon here).
 
 ## Owner actions (🧑) — Phase 0 stops here
-1. Q2 (area 2 in use?) and Q3 (harmless device for the write test) are still unanswered (`docs/decisions.md`).
+1. ~~Q2, Q3~~ answered 2026-12-16 (D-18): area 2 unused by the owner but supported via synthetic data; no write-test device, so task 11 is dropped.
 2. GitHub repo `florianbackmeier/ha-lupus` exists but is private with no description or topics: make it public, enable issues, set description and topics (needed for the HACS action).
 3. Create `.env` in the repo root: `LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD`, optional `LUPUS_HTTPS=1` (and `LUPUS_VERIFY_SSL=1` only with a valid certificate). Stop the ioBroker adapter. Then run in your own terminal:
    `cd lupus && uv run --env-file ../.env python -m lupus.capture --out src/lupus/testing/fixtures --model XT2 --firmware <firmware>`
    (model and firmware only name the folder). Review the redacted files (names, ids, log messages, camera and Nuki data) before committing (D-11). Claude never reads `.env`.
 4. GitHub settings: protect tags `v*` and `lupus-v*` (ruleset), create environments `release` and `pypi` with required reviewers (D-17).
-5. Optional, after 3: write capture (task 11). Not implemented yet; Claude adds `--allow-write <device_id>` once the captured rows show the fields it needs.
 
 ## Next
-- After the capture is committed: resolve API reference §8 from the data (update both docs), decide the panel unique ID, finish task 11 if wanted, run the Phase 0 gate (clean clone, `check-all.sh`, Opus `security` review, CI check, `work/gates/phase-0.md`), then Phase 1.
+- After the capture is committed: resolve API reference §8 from the data (update both docs), decide the panel unique ID, add synthetic area-2 fixtures, run the Phase 0 gate (clean clone, `check-all.sh`, Opus `security` review, CI check, `work/gates/phase-0.md`), then Phase 1.
 
 ## Not done / deviations
+- Task 11 (write capture) dropped (D-18): hold window stays at the untuned default; all write paths are "untested on hardware".
 - No reauth step yet in the config flow and no unique ID (Phase 3 / after capture).
 - Repo is not pushed to `main`: this session was told to develop on branch `claude/hopeful-noether-94gram`. No PR opened (CLAUDE.md rule 8).
 - ⚠ VERIFY: the CI HA-version matrix job (`uv pip install pytest-homeassistant==…` after `uv sync`) and the hacs/hassfest actions have never run.
