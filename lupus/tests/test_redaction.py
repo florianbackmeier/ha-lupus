@@ -489,3 +489,21 @@ def test_leaks_reports_pattern_categories_too() -> None:
 def test_leaks_is_empty_after_redacting() -> None:
     redactor = Redactor(["tok-ABCDEF"])
     assert redactor.leaks(redactor.redact("x tok-ABCDEF 10.0.0.1")) == []
+
+
+def test_zigbee_addresses_get_stable_placeholders_of_the_same_shape() -> None:
+    redactor = Redactor()
+    first = redactor.redact('{"id2":"dev-1 / ZM:00124b0000aaaa01"}')
+    second = redactor.redact("ZM:847127fffe00bb02 ZM:00124b0000aaaa01")
+    assert first == '{"id2":"dev-1 / ZM:ffffffffff000001"}'
+    assert second == "ZM:ffffffffff000002 ZM:ffffffffff000001"
+
+
+def test_redacting_a_zigbee_placeholder_again_changes_nothing() -> None:
+    text = "ZM:ffffffffff000007"
+    assert Redactor().redact(text) == text
+    assert find_leaks(text) == []
+
+
+def test_find_leaks_reports_a_zigbee_address() -> None:
+    assert find_leaks("ZM:00124b0000aaaa01") == ["zigbee"]

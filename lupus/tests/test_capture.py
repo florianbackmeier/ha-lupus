@@ -468,3 +468,29 @@ async def test_a_leak_slipping_through_raises_and_writes_nothing_for_that_file(
     assert "10.1.2.3" not in str(excinfo.value)
     assert [p.name for p in written if p.name == "panelCondGet.txt"] == []
     assert all(b"10.1.2.3" not in p.read_bytes() for p in written)
+
+
+async def test_event_times_move_to_a_fixed_date_and_keep_their_spacing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    start_panel: PanelStarter,
+    session: aiohttp.ClientSession,
+) -> None:
+    target = make_fixture_copy(tmp_path, monkeypatch, "timed")
+    (target / "logsGet.txt").write_text(
+        '{"logrows":[{"log_time":"1800000000"},{"log_time":"1799999000"}]}'
+    )
+    (target / "recordListGet.txt").write_text(
+        '{"logrows":[{"time" : 1799990000},{"time":""}]}'
+    )
+    panel = await start_panel(fixture="timed", username=USER, password=PASSWORD)
+    client = LupusClient(session, panel.host, USER, PASSWORD)
+    folder = await run_capture(client, tmp_path / "out", redactor=Redactor())
+
+    newest = 946728000  # 2000-01-01 12:00 UTC
+    assert (folder / "logsGet.txt").read_text() == (
+        f'{{"logrows":[{{"log_time":"{newest}"}},{{"log_time":"{newest - 1000}"}}]}}'
+    )
+    assert (folder / "recordListGet.txt").read_text() == (
+        f'{{"logrows":[{{"time" : {newest - 10000}}},{{"time":""}}]}}'
+    )
