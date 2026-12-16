@@ -30,5 +30,23 @@ class LupusResponseError(LupusError):
         self.status = status
 
 
+class LupusOverloadError(LupusResponseError):
+    """The panel is overloaded (HTTP 429 or 503); ``retry_after`` is the hint in seconds.
+
+    ⚠ VERIFY: the status the real panel uses when overloaded is unconfirmed.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        """Keep the retry hint next to the message."""
+        super().__init__(message, status=status)
+        self.retry_after = retry_after
+
+
 class LupusCommandError(LupusError):
     """The panel rejected a write command (Phase 2)."""

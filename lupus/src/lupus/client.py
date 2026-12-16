@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import math
 import ssl
 import time
 from collections.abc import Callable, Mapping
@@ -14,6 +15,7 @@ import aiohttp
 from .exceptions import (
     LupusAuthenticationError,
     LupusConnectionError,
+    LupusOverloadError,
     LupusResponseError,
     LupusTimeoutError,
 )
@@ -38,6 +40,18 @@ class RawResponse:
 _CONTROL_TABLE = str.maketrans({"\r": None, "\n": None, "\f": None, "\t": " "})
 TOKEN_GET = "/action/tokenGet"  # noqa: S105
 LOGOUT_ENDPOINT = "/action/logout"
+OVERLOAD_STATUSES = frozenset({429, 503})
+
+
+def _retry_after(value: str | None) -> float | None:
+    """Parse a numeric Retry-After header; HTTP dates and garbage give None."""
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
 # Python offers no static RSA key exchange by default, but panels negotiate nothing else
@@ -148,6 +162,7 @@ class LupusClient:
             ) as response:
                 body = await response.read()
                 status = response.status
+                retry_after = _retry_after(response.headers.get("Retry-After"))
         except TimeoutError as err:
             raise LupusTimeoutError(f"Timeout calling {endpoint}") from err
         except (aiohttp.ClientError, OSError) as err:
@@ -164,6 +179,12 @@ class LupusClient:
             raise LupusResponseError(
                 f"{endpoint} redirected (HTTP {status}); check the scheme and host",
                 status=status,
+            )
+        if status in OVERLOAD_STATUSES:
+            raise LupusOverloadError(
+                f"{endpoint} answered HTTP {status} (panel overloaded)",
+                status=status,
+                retry_after=retry_after,
             )
         if not 200 <= status < 300:
             raise LupusResponseError(
@@ -223,7 +244,16 @@ class LupusClient:
             elif token_override is not None:
                 token = token_override
             else:
+                had_token = self._token is not None
                 token = await self._fresh_token()
+                if had_token and check_status:
+                    try:
+                        return await self._send(method, endpoint, form, token)
+                    except LupusAuthenticationError:
+                        # A cached token can die early (panel reboot, other login).
+                        # 401 means the panel did not act on the request.
+                        self._token = None
+                        token = await self._fresh_token()
             return await self._send(
                 method, endpoint, form, token, check_status=check_status
             )

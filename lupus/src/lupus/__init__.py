@@ -6,6 +6,7 @@ from .exceptions import (
     LupusCommandError,
     LupusConnectionError,
     LupusError,
+    LupusOverloadError,
     LupusResponseError,
     LupusTimeoutError,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "LupusCommandError",
     "LupusConnectionError",
     "LupusError",
+    "LupusOverloadError",
     "LupusResponseError",
     "LupusTimeoutError",
     "RawResponse",
