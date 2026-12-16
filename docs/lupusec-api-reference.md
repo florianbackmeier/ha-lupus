@@ -183,7 +183,7 @@ or a tab and a value. Parse each token independently; tokens appear in any order
 | Dimmer, Hue or shutter level (66, 74, 76) | `deviceSwitchDimmerPost` `id=<dev>&level=<0..100>` (debounced 500 ms) |
 | Shutter up/down/stop (76) | `haExecutePost` `exec=a=…&z=…&shutter=<on\|off\|stop>` (on = up, off = down) |
 | Shutter timings (76) | `deviceEditShutterPost` `id&on_time=<s·10>&off_time=<s·10>&turn_time=<raw>` (always all three; `turn_time` is posted unscaled, its unit is ⚠ VERIFY) |
-| Hue colour (74) | `haExecutePost` `exec=a=…&z=…&dimmer=on&hue=<h254>,<s254>,-1,-1,-1&pd=` (type 74 has no `pd` datapoint, so `pd` is always empty) |
+| Hue colour (74) | `haExecutePost` `exec=a=…&z=…&dimmer=on&hue=<h254>,<s254>,-1,-1,-1&pd=` (type 74 has no `pd` datapoint, so `pd` is always empty) | Degrees, percent and kelvin are floored to the raw values (T:292, T:318, T:348).
 | Hue colour temperature (74) | `haExecutePost` `exec=a=…&z=…&dimmer=on&hue=-1,-1,<ctemp>,-1,-1&pd=…` |
 | Thermostat setpoint (79) | `deviceEditThermoPost` `id&act=t_setpoint&thermo_setpoint=<trunc(100·round(2·°C)/2)>` (round first, then divide: 21.3 → 2150) |
 | Thermostat auto/manual (79) | `deviceEditThermoPost` `id&act=t_schd_setting&thermo_schd_setting=<1\|0>` |

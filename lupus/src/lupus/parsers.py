@@ -178,8 +178,8 @@ def hue_to_degrees(raw: int) -> int:
 
 
 def degrees_to_hue(degrees: int) -> int:
-    """Degrees to hue 0..254."""
-    return round(HUE_MAX * degrees / 360)
+    """Degrees to hue 0..254 (floor, as ioBroker)."""
+    return HUE_MAX * degrees // 360
 
 
 def saturation_to_percent(raw: int) -> int:
@@ -188,8 +188,8 @@ def saturation_to_percent(raw: int) -> int:
 
 
 def percent_to_saturation(percent: int) -> int:
-    """Percent to saturation 0..254."""
-    return round(HUE_MAX * percent / 100)
+    """Percent to saturation 0..254 (floor, as ioBroker)."""
+    return HUE_MAX * percent // 100
 
 
 def ctemp_to_kelvin(ctemp: int) -> int:
@@ -204,8 +204,9 @@ def ctemp_to_kelvin(ctemp: int) -> int:
 
 def kelvin_to_ctemp(kelvin: int) -> int:
     """Kelvin to the raw colour temperature (⚠ VERIFY, see ``ctemp_to_kelvin``)."""
-    span = (CTEMP_WARM - CTEMP_COLD) / (KELVIN_COLD - KELVIN_WARM)
-    return round(CTEMP_COLD + (KELVIN_COLD - kelvin) * span)
+    # Floor, as ioBroker does; exact integer arithmetic avoids float edge cases.
+    drop = (CTEMP_WARM - CTEMP_COLD) * (kelvin - KELVIN_WARM)
+    return CTEMP_WARM - -(-drop // (KELVIN_COLD - KELVIN_WARM))
 
 
 def _flag(raw: Any) -> bool | None:
