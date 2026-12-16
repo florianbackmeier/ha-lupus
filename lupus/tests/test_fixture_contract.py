@@ -6,10 +6,10 @@ import json
 from typing import Any
 
 import pytest
-from lupus.parsers import parse_device_rows, parse_log_rows, parse_panel_status
 from syrupy.assertion import SnapshotAssertion
 
 from lupus import clean_json_text
+from lupus.parsers import parse_device_rows, parse_log_rows, parse_panel_status
 from lupus.testing.fake_panel import FIXTURES_DIR
 
 FIXTURES = ["XT2_0.0.3.5L", "synthetic_xt2_full", "synthetic_xt2"]

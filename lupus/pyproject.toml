@@ -71,6 +71,9 @@ line-length = 88
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PT", "C4", "T20", "PERF", "S"]
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["lupus"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
 "src/lupus/capture.py" = ["T201"]
