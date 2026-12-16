@@ -31,6 +31,9 @@ wins: update this file in the same change.
 - `GET /action/tokenGet` → `{"result":1,"message":"<token>"}`. ioBroker renews the token
   every **60 s** and sends it as the **`X-Token`** header on every other GET/POST.
   ⚠ VERIFY the token lifetime and what an expired token returns (probably 401).
+- ⚠ VERIFY: one panel rejected a `tokenGet` with correct credentials (401) and accepted the
+  same request the second time (observed 2026-12-16, cause unknown). The library repeats a
+  rejected `tokenGet` once.
 - POST bodies are `application/x-www-form-urlencoded` (`querystring.stringify`).
 - Redirects are disabled (`maxRedirects: 0`). A 30x usually means a wrong scheme or a login page.
 - Timeout: 15 s.

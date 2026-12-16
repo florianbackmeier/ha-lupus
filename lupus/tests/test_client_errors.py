@@ -220,7 +220,7 @@ async def test_rejected_token_request_says_which_one(
     accepted: int,
     attempt: str,
 ) -> None:
-    answers = [200] * accepted + [401]
+    answers = [200] * accepted + [401, 401]
 
     async def token(_: web.Request) -> web.StreamResponse:
         return web.json_response({"message": "tok"}, status=answers.pop(0))
@@ -235,6 +235,33 @@ async def test_rejected_token_request_says_which_one(
     assert str(excinfo.value) == (
         f"The panel rejected the credentials at /action/tokenGet ({attempt})"
     )
+
+
+async def test_a_token_request_rejected_once_is_retried(
+    start_server: ServerStarter, make_client: ClientFactory
+) -> None:
+    answers = [401, 200]
+
+    async def token(_: web.Request) -> web.StreamResponse:
+        return web.json_response({"message": "tok"}, status=answers.pop(0))
+
+    host = await start_server({"tokenGet": token, "panelCondGet": _body_handler(b"{}")})
+    assert await make_client(host).get_json(PANEL_COND) == {}
+    assert answers == []
+
+
+async def test_logout_without_a_token_sends_nothing(
+    start_server: ServerStarter, make_client: ClientFactory
+) -> None:
+    hits: list[str] = []
+
+    async def record(request: web.Request) -> web.StreamResponse:
+        hits.append(request.path)
+        return web.json_response({"message": "tok"})
+
+    host = await start_server({"tokenGet": record, "logout": record})
+    await make_client(host).logout()
+    assert hits == []
 
 
 @pytest.mark.parametrize("status", [404, 500, 302])

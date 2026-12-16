@@ -161,7 +161,8 @@ async def test_unexpected_exceptions_exit_1_without_the_message(
     start_panel: PanelStarter,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    async def boom(*_: object, **__: object) -> Path:
+    async def boom(client: LupusClient, *_: object, **__: object) -> Path:
+        await client.request_raw("GET", "/action/panelCondGet")
         raise ValueError("host-secret")
 
     monkeypatch.setattr(capture_module, "run_capture", boom)
