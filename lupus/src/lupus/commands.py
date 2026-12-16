@@ -93,9 +93,13 @@ def _is_control(char: str) -> bool:
     return code < 32 or 127 <= code <= 159
 
 
+# Control, format, surrogate, private use, unassigned, line and paragraph separators.
+_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
+
+
 def _is_hidden(char: str) -> bool:
     """Control or invisible format characters (bidi overrides, zero-width, BOM)."""
-    return unicodedata.category(char) in ("Cc", "Cf")
+    return unicodedata.category(char) in _HIDDEN_CATEGORIES
 
 
 def _device_id(value: object) -> str:

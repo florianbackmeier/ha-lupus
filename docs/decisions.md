@@ -196,6 +196,12 @@ From the Phase 2 security review:
   outside 0/1, `sresp_*` outside 0..99, and names or `send_notify` that are too long or hold
   control or format characters.
 - `Command` repr shows the field names only (no phone numbers or SMS text). Digits are ASCII only.
+- Gate review additions: device-settings writes are serialised per device; every write is a
+  task that `async_shutdown` cancels, also writes queued behind the client lock; the SMS
+  provider is validated (`SmsProvider(provider)`); text validators reject control, format,
+  surrogate, private-use, unassigned and separator characters.
+- Hue colour, saturation and colour temperature are floored, as ioBroker does (`tools.ts`).
+- The integration exposes `bypass`, `bypass_tamper` and `sresp_*` changes admin-only too.
 - The integration must register the SMS action admin-only with a cooldown and an hourly cap, and
   must never retry a failed SMS or log its number or text.
 

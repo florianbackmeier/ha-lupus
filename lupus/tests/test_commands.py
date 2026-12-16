@@ -91,33 +91,38 @@ class TestExactRequests:
         [
             pytest.param((1, 5, 0, 0), 0, 0, "", id="zero"),
             pytest.param((1, 5, 360, 100), 254, 254, "", id="max"),
-            pytest.param((2, 9, 120, 50, 600), 85, 127, ":600", id="auto-off"),
-            pytest.param((1, 5, 200, 33, 0), 141, 84, "", id="zero-auto-off"),
+            pytest.param((2, 9, 120, 50, 600), 84, 127, ":600", id="auto-off"),
+            pytest.param((1, 5, 200, 33, 0), 141, 83, "", id="zero-auto-off"),
+            pytest.param((1, 5, 120, 33), 84, 83, "", id="floor-both"),
+            pytest.param((1, 5, 1, 1), 0, 2, "", id="floor-one"),
+            pytest.param((1, 5, 359, 99), 253, 251, "", id="floor-near-max"),
         ],
     )
     def test_hue_color(
         self, args: tuple[Any, ...], hue: int, sat: int, pd: str
     ) -> None:
         cmd = commands.hue_color(*args)
-        a, z, deg, pct = args[:4]
-        assert hue == parsers.degrees_to_hue(deg)
-        assert sat == parsers.percent_to_saturation(pct)
+        a, z = args[:2]
         assert cmd.endpoint == "/action/haExecutePost"
         assert items(cmd) == [
             ("exec", f"a={a}&z={z}&dimmer=on&hue={hue},{sat},-1,-1,-1&pd={pd}")
         ]
 
     @pytest.mark.parametrize(
-        ("args", "pd"),
+        ("args", "ctemp", "pd"),
         [
-            pytest.param((1, 5, 2200), "", id="warm"),
-            pytest.param((1, 5, 6500), "", id="cold"),
-            pytest.param((2, 3, 4000, 600), ":600", id="auto-off"),
+            pytest.param((1, 5, 2200), 500, "", id="warm"),
+            pytest.param((1, 5, 6500), 169, "", id="cold"),
+            pytest.param((2, 3, 4000, 600), 361, ":600", id="auto-off"),
+            pytest.param((1, 5, 3000), 438, "", id="3000"),
+            pytest.param((1, 5, 5000), 284, "", id="5000"),
+            pytest.param((1, 5, 6000), 207, "", id="6000"),
+            pytest.param((1, 5, 2201), 499, "", id="floor-above-warm"),
+            pytest.param((1, 5, 6499), 169, "", id="floor-below-cold"),
         ],
     )
-    def test_color_temp(self, args: tuple[Any, ...], pd: str) -> None:
+    def test_color_temp(self, args: tuple[Any, ...], ctemp: int, pd: str) -> None:
         cmd = commands.color_temp(*args)
-        ctemp = parsers.kelvin_to_ctemp(args[2])
         assert cmd.endpoint == "/action/haExecutePost"
         assert items(cmd) == [
             (
@@ -512,17 +517,18 @@ class TestExecShapeProperties:
         assert_clean(value, 4, 5)
 
     @given(AREA, ZONE, st.integers(0, 360), st.integers(0, 100))
-    def test_hue_values_match_the_parsers(
+    def test_hue_values_are_floored(
         self, area: int, zone: int, deg: int, pct: int
     ) -> None:
         value = exec_of(commands.hue_color(area, zone, deg, pct))
-        expected = f"{parsers.degrees_to_hue(deg)},{parsers.percent_to_saturation(pct)},-1,-1,-1"
+        expected = f"{254 * deg // 360},{254 * pct // 100},-1,-1,-1"
         assert f"hue={expected}&" in value
 
     @given(st.integers(2200, 6500))
-    def test_ctemp_matches_the_parser(self, kelvin: int) -> None:
+    def test_ctemp_is_floored(self, kelvin: int) -> None:
+        ceil_div = -(-331 * (kelvin - 2200) // 4300)
         value = exec_of(commands.color_temp(1, 1, kelvin))
-        assert f"hue=-1,-1,{parsers.kelvin_to_ctemp(kelvin)},-1,-1&" in value
+        assert f"hue=-1,-1,{500 - ceil_div},-1,-1&" in value
 
 
 NOT_INT = st.one_of(

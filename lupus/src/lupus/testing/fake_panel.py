@@ -48,7 +48,7 @@ class LoggedRequest:
     method: str
     endpoint: str
     form: dict[str, str]
-    headers: dict[str, str]
+    headers: dict[str, str] = field(repr=False)
     status: int
 
 

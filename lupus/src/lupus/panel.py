@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
@@ -111,7 +111,7 @@ class LupusPanel:
         self._pending_states = PendingStates(hold_window=hold_window, clock=clock)
         self._slots: dict[PendingKey, _Slot] = {}
         self._flushes: set[asyncio.Task[None]] = set()
-        self._lock_locks: dict[str, asyncio.Lock] = {}
+        self._device_locks: dict[str, asyncio.Lock] = {}
         self._closed = False
         self._status: PanelStatus | None = None
         self._sensors: list[Device] = []
@@ -347,9 +347,28 @@ class LupusPanel:
         requested: Any = None,
         observe: Callable[[], Any] | None = None,
     ) -> None:
+        await self._tracked(self._send_immediate(command, key, requested, observe))
+
+    async def _send_immediate(
+        self,
+        command: Command,
+        key: PendingKey | None,
+        requested: Any,
+        observe: Callable[[], Any] | None,
+    ) -> None:
         await self._post(command)
         if key is not None and not self._closed:
             self._pending_states.set(key, requested, observe)
+
+    async def _tracked(self, work: Coroutine[Any, Any, None]) -> None:
+        """Run a write as a task that ``async_shutdown`` can cancel."""
+        if self._closed:
+            work.close()
+            self._ensure_open()
+        task = asyncio.get_running_loop().create_task(work)
+        self._flushes.add(task)
+        task.add_done_callback(self._flushes.discard)
+        await task
 
     def _mode_observer(self, area: int) -> Callable[[], Any]:
         def observe() -> Any:
@@ -478,18 +497,13 @@ class LupusPanel:
         self._ensure_open()
         self._device(device_id, frozenset({DeviceType.NUKI}))
         command = commands.lock(device_id, action)
-        task = asyncio.get_running_loop().create_task(
-            self._lock_attempts(device_id, action, command)
-        )
-        self._flushes.add(task)
-        task.add_done_callback(self._flushes.discard)
-        await task
+        await self._tracked(self._lock_attempts(device_id, action, command))
 
     async def _lock_attempts(
         self, device_id: str, action: LockAction, command: Command
     ) -> None:
         attempts = 1 if action is LockAction.OPEN else self._lock_retries
-        lock = self._lock_locks.setdefault(device_id, asyncio.Lock())
+        lock = self._device_locks.setdefault(device_id, asyncio.Lock())
         async with lock:
             for attempt in range(attempts):
                 self._ensure_open()
@@ -507,6 +521,16 @@ class LupusPanel:
         """Change device settings: read the current form, merge, post it back."""
         self._ensure_open()
         self._device(device_id, None)
+        await self._tracked(self._edit_config(device_id, changes))
+
+    async def _edit_config(self, device_id: str, changes: Mapping[str, Any]) -> None:
+        # One read-merge-post at a time per device, or a stale form overwrites a change.
+        async with self._device_locks.setdefault(device_id, asyncio.Lock()):
+            await self._edit_config_locked(device_id, changes)
+
+    async def _edit_config_locked(
+        self, device_id: str, changes: Mapping[str, Any]
+    ) -> None:
         body = await self._client.post_json(EDIT_FORM, {"id": device_id})
         ssform = parse_edit_form(body)
         if not ssform:
@@ -522,11 +546,13 @@ class LupusPanel:
         self, provider: SmsProvider, number: str, text: str
     ) -> None:
         """Send an SMS through the panel's SIM or its gateway."""
+        self._ensure_open()
+        provider = SmsProvider(provider)
         if provider is SmsProvider.SIM:
             command = commands.send_sms(number, text)
         else:
             command = commands.send_sms_gateway(number, text)
-        await self._post(command)
+        await self._tracked(self._send_immediate(command, None, None, None))
 
     async def _debounced(
         self, key: PendingKey, command: Command, requested: Any
