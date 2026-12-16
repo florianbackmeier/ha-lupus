@@ -37,8 +37,9 @@ from collections.abc import AsyncGenerator, Generator
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from lupus.testing import FakePanel
 from pytest_homeassistant.common import MockConfigEntry
+
+from lupus.testing import FakePanel
 
 # Literal on purpose: the conftest must import even while custom_components/lupus/const.py
 # does not exist, so that harness sanity tests stay runnable.
