@@ -131,7 +131,7 @@ async def run_capture(
     - ``probe_no_token.txt`` and ``probe_bad_token.txt``: ``panelCondGet`` without and with
       a wrong ``X-Token``, written whatever the status (API reference §8 item 2);
     - ``meta.json`` with ``model``, ``firmware``, ``capture_date`` (ISO), ``synthetic: false``,
-      ``status`` (file stem → HTTP status), ``method`` (stem → HTTP method that worked)
+      ``status`` (file stem → HTTP status), ``method`` (stem → HTTP method, probes omitted)
       and ``latency_ms`` (endpoint → ``samples`` timings, ``timer`` in seconds).
 
     Everything is fetched and redacted before anything is written, so a leak leaves the
@@ -191,8 +191,9 @@ async def run_capture(
         ("probe_no_token", {"send_token": False}),
         ("probe_bad_token", {"token_override": "invalid"}),
     )
+    # No "method" entry: the probes are always GET, and the redactor would blank a
+    # value under a key that contains "token".
     for stem, options in probes:
-        methods[stem] = "GET"
         try:
             response = await client.request_raw(
                 "GET", "/action/panelCondGet", check_status=False, **options

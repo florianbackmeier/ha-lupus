@@ -225,6 +225,11 @@ async def test_meta_status_records_the_probes(captured: Captured, stem: str) -> 
     assert status in (401, "error")
 
 
+async def test_redacting_the_metadata_changes_nothing(captured: Captured) -> None:
+    text = json.dumps(captured.meta(), indent=2) + "\n"
+    assert Redactor().redact(text) == text
+
+
 @pytest.mark.parametrize(
     "endpoint", ["deviceListGet", "deviceListPSSGet", "deviceListUPICGet"]
 )
