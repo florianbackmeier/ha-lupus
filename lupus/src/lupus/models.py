@@ -129,6 +129,7 @@ class Device:
     power_w: float | None
     energy_kwh: float | None
     raw: Mapping[str, Any] = field(compare=False, hash=False, default_factory=dict)
+    logmsg: str | None = None
 
     def __post_init__(self) -> None:
         """Freeze a copy of ``raw`` so later changes to the source do not leak in."""

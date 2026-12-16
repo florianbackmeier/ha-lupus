@@ -365,3 +365,15 @@ def parse_log_rows(body: Any) -> list[LogEntry]:
             )
         )
     return entries
+
+
+def parse_edit_form(body: Any) -> Mapping[str, Any]:
+    """The settings dict of a ``deviceEdit*Get`` body, or ``{}``.
+
+    ⚠ VERIFY: the real capture has only ``ssform``; the meter, shutter and thermo form
+    names are guesses, so the first dict under ``forms`` is accepted.
+    """
+    forms = _mapping(_mapping(body).get("forms"))
+    if isinstance(ssform := forms.get("ssform"), Mapping):
+        return ssform
+    return next((v for v in forms.values() if isinstance(v, Mapping)), {})
