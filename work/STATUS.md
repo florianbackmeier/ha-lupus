@@ -2,7 +2,7 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 2 — slices 1-6 done, gate running (`work/gates/phase-2.md`); **pending owner** (release `0.1.0a1`).
+**Current phase:** 2 — slices 1-6 done, gate run, PENDING OWNER (`work/gates/phase-2.md`); **pending owner** (release `0.1.0a1`).
 **Last gate:** Phase 1 signed off by the owner.
 
 ## Done in Phase 0
