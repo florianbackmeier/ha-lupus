@@ -182,10 +182,10 @@ or a tab and a value. Parse each token independently; tokens appear in any order
 | Switch on/off (24, 48, 53, 66, 74) | `haExecutePost` `exec=a=<area>&z=<zone>&sw=<on\|off>&pd=<pd>` where `pd` is `""` or `":<seconds>"` (auto-off; ioBroker stores minutes and sends minutes·60) |
 | Dimmer, Hue or shutter level (66, 74, 76) | `deviceSwitchDimmerPost` `id=<dev>&level=<0..100>` (debounced 500 ms) |
 | Shutter up/down/stop (76) | `haExecutePost` `exec=a=…&z=…&shutter=<on\|off\|stop>` (on = up, off = down) |
-| Shutter timings (76) | `deviceEditShutterPost` `id&on_time=<s·10>&off_time=<s·10>&turn_time=<ms>` (always all three) |
+| Shutter timings (76) | `deviceEditShutterPost` `id&on_time=<s·10>&off_time=<s·10>&turn_time=<raw>` (always all three; `turn_time` is posted unscaled, its unit is ⚠ VERIFY) |
 | Hue colour (74) | `haExecutePost` `exec=a=…&z=…&dimmer=on&hue=<h254>,<s254>,-1,-1,-1&pd=` (type 74 has no `pd` datapoint, so `pd` is always empty) |
 | Hue colour temperature (74) | `haExecutePost` `exec=a=…&z=…&dimmer=on&hue=-1,-1,<ctemp>,-1,-1&pd=…` |
-| Thermostat setpoint (79) | `deviceEditThermoPost` `id&act=t_setpoint&thermo_setpoint=<trunc(100·round(2·°C)/2)>` |
+| Thermostat setpoint (79) | `deviceEditThermoPost` `id&act=t_setpoint&thermo_setpoint=<trunc(100·round(2·°C)/2)>` (round first, then divide: 21.3 → 2150) |
 | Thermostat auto/manual (79) | `deviceEditThermoPost` `id&act=t_schd_setting&thermo_schd_setting=<1\|0>` |
 | Thermostat on/off (79) | `deviceEditThermoPost` `id&act=t_mode&thermo_mode=<0 off \| 4 on>` |
 | Thermostat offset (79) | `deviceEditThermoPost` `id&act=t_offset&thermo_offset=<°C·10>` |
@@ -305,3 +305,16 @@ One fast cycle (panelCondGet + deviceListGet + deviceListPSSGet) is about 410 ms
 about 20 % of a 2 s interval, so the **2 s fast / 60 s slow** split in D-6 holds
 (testing-strategy §6: raise the interval only above 50 %). 23 `deviceEditGet` forms at
 ~100 ms are ~2.5 s of slow-cycle time; spread them round-robin anyway.
+
+## 10. Write path facts (Phase 2, from ioBroker code)
+
+- The transport url-encodes each form once (`querystring.stringify`, L:592); field order is
+  the object-literal order. `exec` is a raw query string inside one form field.
+- ioBroker checks `result === 1` only for Nuki (L:1930) and stores it for SMS; it never reads
+  `message`. **The failure shape of a write is unknown (⚠ VERIFY, no write on hardware, D-18).**
+  The library raises `LupusCommandError` on `result` that is `0`/false or on a non-2xx status.
+- `deviceEditPost`: ioBroker reads `deviceEditGet`, coerces changed keys to the type of the
+  current value and appends only **truthy** ssform fields (L:927-941). The library sends the
+  full ssform (D-24).
+- Debounce 500 ms (`option_execdelay`) per datapoint for `level`, `hue`, `sat`, `ctemp`,
+  `ctempk` and `set_temperature`; Nuki is immediate with up to 10 tries 1 s apart.
