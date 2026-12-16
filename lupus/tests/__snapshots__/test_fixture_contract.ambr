@@ -13,6 +13,7 @@
           device_id='dev-1',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 1',
           power_w=None,
           raw=mappingproxy({
@@ -75,6 +76,7 @@
           device_id='dev-2',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 2',
           power_w=None,
           raw=mappingproxy({
@@ -137,6 +139,7 @@
           device_id='dev-3',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 3',
           power_w=None,
           raw=mappingproxy({
@@ -199,6 +202,7 @@
           device_id='dev-4',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 4',
           power_w=None,
           raw=mappingproxy({
@@ -261,6 +265,7 @@
           device_id='dev-5',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 5',
           power_w=None,
           raw=mappingproxy({
@@ -323,6 +328,7 @@
           device_id='dev-6',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 6',
           power_w=None,
           raw=mappingproxy({
@@ -385,6 +391,7 @@
           device_id='dev-7',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 7',
           power_w=None,
           raw=mappingproxy({
@@ -447,6 +454,7 @@
           device_id='dev-8',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 8',
           power_w=None,
           raw=mappingproxy({
@@ -509,6 +517,7 @@
           device_id='dev-9',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 9',
           power_w=None,
           raw=mappingproxy({
@@ -571,6 +580,7 @@
           device_id='dev-10',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 10',
           power_w=None,
           raw=mappingproxy({
@@ -633,6 +643,7 @@
           device_id='dev-11',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 11',
           power_w=None,
           raw=mappingproxy({
@@ -695,6 +706,7 @@
           device_id='dev-12',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 12',
           power_w=None,
           raw=mappingproxy({
@@ -757,6 +769,7 @@
           device_id='dev-13',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 13',
           power_w=None,
           raw=mappingproxy({
@@ -819,6 +832,7 @@
           device_id='dev-14',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 14',
           power_w=None,
           raw=mappingproxy({
@@ -881,6 +895,7 @@
           device_id='dev-15',
           energy_kwh=None,
           is_on=True,
+          logmsg=None,
           name='Device 15',
           power_w=None,
           raw=mappingproxy({
@@ -943,6 +958,7 @@
           device_id='dev-16',
           energy_kwh=142.7,
           is_on=False,
+          logmsg=None,
           name='Device 16',
           power_w=24.5,
           raw=mappingproxy({
@@ -1005,6 +1021,7 @@
           device_id='dev-17',
           energy_kwh=175.6,
           is_on=True,
+          logmsg=None,
           name='Device 17',
           power_w=49.5,
           raw=mappingproxy({
@@ -1067,6 +1084,7 @@
           device_id='dev-18',
           energy_kwh=547.2,
           is_on=True,
+          logmsg=None,
           name='Device 18',
           power_w=164.8,
           raw=mappingproxy({
@@ -1129,6 +1147,7 @@
           device_id='dev-19',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 19',
           power_w=None,
           raw=mappingproxy({
@@ -1191,6 +1210,7 @@
           device_id='dev-20',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 20',
           power_w=None,
           raw=mappingproxy({
@@ -1253,6 +1273,7 @@
           device_id='dev-21',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 21',
           power_w=None,
           raw=mappingproxy({
@@ -1315,6 +1336,7 @@
           device_id='dev-22',
           energy_kwh=35.2,
           is_on=False,
+          logmsg=None,
           name='Device 22',
           power_w=0.0,
           raw=mappingproxy({
@@ -1377,6 +1399,7 @@
           device_id='dev-23',
           energy_kwh=636.2,
           is_on=False,
+          logmsg=None,
           name='Device 23',
           power_w=0.0,
           raw=mappingproxy({
@@ -1441,6 +1464,7 @@
           device_id='dev-15',
           energy_kwh=None,
           is_on=True,
+          logmsg=None,
           name='Device 15',
           power_w=None,
           raw=mappingproxy({
@@ -1484,6 +1508,7 @@
           device_id='dev-16',
           energy_kwh=142.7,
           is_on=None,
+          logmsg=None,
           name='Device 16',
           power_w=24.5,
           raw=mappingproxy({
@@ -1527,6 +1552,7 @@
           device_id='dev-17',
           energy_kwh=175.6,
           is_on=True,
+          logmsg=None,
           name='Device 17',
           power_w=49.5,
           raw=mappingproxy({
@@ -1570,6 +1596,7 @@
           device_id='dev-18',
           energy_kwh=547.2,
           is_on=True,
+          logmsg=None,
           name='Device 18',
           power_w=164.8,
           raw=mappingproxy({
@@ -1613,6 +1640,7 @@
           device_id='dev-19',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 19',
           power_w=None,
           raw=mappingproxy({
@@ -1656,6 +1684,7 @@
           device_id='dev-20',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 20',
           power_w=None,
           raw=mappingproxy({
@@ -1699,6 +1728,7 @@
           device_id='dev-21',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 21',
           power_w=None,
           raw=mappingproxy({
@@ -1742,6 +1772,7 @@
           device_id='dev-22',
           energy_kwh=35.2,
           is_on=False,
+          logmsg=None,
           name='Device 22',
           power_w=0.0,
           raw=mappingproxy({
@@ -1785,6 +1816,7 @@
           device_id='dev-23',
           energy_kwh=636.2,
           is_on=False,
+          logmsg=None,
           name='Device 23',
           power_w=0.0,
           raw=mappingproxy({
@@ -1923,6 +1955,7 @@
           device_id='dev-1',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 1',
           power_w=None,
           raw=mappingproxy({
@@ -1960,6 +1993,7 @@
           device_id='dev-2',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 2',
           power_w=None,
           raw=mappingproxy({
@@ -1994,6 +2028,7 @@
           device_id='dev-3',
           energy_kwh=12.5,
           is_on=True,
+          logmsg=None,
           name='Device 3',
           power_w=0.0,
           raw=mappingproxy({
@@ -2058,6 +2093,7 @@
           device_id='syn-01',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 1',
           power_w=None,
           raw=mappingproxy({
@@ -2120,6 +2156,7 @@
           device_id='syn-02',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 2',
           power_w=None,
           raw=mappingproxy({
@@ -2182,6 +2219,7 @@
           device_id='syn-03',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 3',
           power_w=None,
           raw=mappingproxy({
@@ -2244,6 +2282,7 @@
           device_id='syn-04',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 4',
           power_w=None,
           raw=mappingproxy({
@@ -2306,6 +2345,7 @@
           device_id='syn-05',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 5',
           power_w=None,
           raw=mappingproxy({
@@ -2368,6 +2408,7 @@
           device_id='syn-06',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 6',
           power_w=None,
           raw=mappingproxy({
@@ -2430,6 +2471,7 @@
           device_id='syn-07',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 7',
           power_w=None,
           raw=mappingproxy({
@@ -2492,6 +2534,7 @@
           device_id='syn-08',
           energy_kwh=None,
           is_on=True,
+          logmsg=None,
           name='Device 8',
           power_w=None,
           raw=mappingproxy({
@@ -2555,6 +2598,7 @@
           device_id='syn-09',
           energy_kwh=None,
           is_on=True,
+          logmsg=None,
           name='Device 9',
           power_w=None,
           raw=mappingproxy({
@@ -2618,6 +2662,7 @@
           device_id='syn-10',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 10',
           power_w=None,
           raw=mappingproxy({
@@ -2681,6 +2726,7 @@
           device_id='syn-11',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 11',
           power_w=None,
           raw=mappingproxy({
@@ -2743,6 +2789,7 @@
           device_id='syn-12',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 12',
           power_w=None,
           raw=mappingproxy({
@@ -2805,6 +2852,7 @@
           device_id='syn-13',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 13',
           power_w=None,
           raw=mappingproxy({
@@ -2867,6 +2915,7 @@
           device_id='syn-14',
           energy_kwh=33.1,
           is_on=None,
+          logmsg=None,
           name='Device 14',
           power_w=120.0,
           raw=mappingproxy({
@@ -2931,6 +2980,7 @@
           device_id='syn-14',
           energy_kwh=33.1,
           is_on=None,
+          logmsg=None,
           name='Device 14',
           power_w=120.0,
           raw=mappingproxy({
@@ -2974,6 +3024,7 @@
           device_id='syn-15',
           energy_kwh=None,
           is_on=False,
+          logmsg=None,
           name='Device 15',
           power_w=None,
           raw=mappingproxy({
@@ -3019,6 +3070,7 @@
           device_id='syn-16',
           energy_kwh=None,
           is_on=None,
+          logmsg=None,
           name='Device 16',
           power_w=None,
           raw=mappingproxy({
