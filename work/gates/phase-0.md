@@ -2,7 +2,7 @@
 
 - Date: 2026-12-16
 - Gate commit: `9b4c5fa` (clean clone of `origin/claude/hopeful-noether-94gram`)
-- Verdict: **PENDING OWNER** (all automated criteria pass; owner items below)
+- Verdict: **PENDING OWNER** (event-time finding accepted by the owner) (all automated criteria pass; owner items below)
 
 ## Exit criteria
 | Criterion | Result | Evidence |
@@ -45,8 +45,7 @@ the GitHub API.
 ## Owner actions
 1. Make `florianbackmeier/ha-lupus` public; enable issues; set description and topics; rerun CI
    (the `hacs` job must pass).
-2. Decide on the event-time finding (recommended: trim `recordListGet`/`logsGet` to the newest
-   few rows and coarsen `capture_date`).
+2. ~~Decide on the event-time finding~~ Owner decision 2026-12-16: **keep the capture unchanged** (risk accepted; recommendation was to trim `recordListGet`/`logsGet` and coarsen `capture_date`).
 3. Protect tags `v*`, `lupus-v*`; create environments `release` and `pypi` with required
    reviewers and tag deployment rules.
 4. Sign off Phase 0.

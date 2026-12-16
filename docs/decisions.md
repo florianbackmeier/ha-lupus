@@ -159,6 +159,9 @@ not an identifier. Decision for Phase 3:
   states it (not asked in v1); devices show `ver` as `sw_version`.
 ⚠ VERIFY on other models (XT1 Plus, XT2 Plus, XT3): if one exposes an ID, use it and migrate.
 
+## D-20 — Keep the XT2 capture unchanged (accepted, 2026-12-16)
+The Phase 0 security review noted that shifted event times keep their gaps, and with the real `capture_date` and the commit time they let a reader place about four weeks of events in real time. The owner accepts this and keeps `XT2_0.0.3.5L/` as committed. Future captures use the same tool; the owner can trim them before committing.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
