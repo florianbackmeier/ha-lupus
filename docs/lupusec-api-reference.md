@@ -30,7 +30,10 @@ wins: update this file in the same change.
 - Every request sends `Content-Type: application/x-www-form-urlencoded; charset=UTF-8`.
 - `GET /action/tokenGet` → `{"result":1,"message":"<token>"}`. ioBroker renews the token
   every **60 s** and sends it as the **`X-Token`** header on every other GET/POST.
-  ⚠ VERIFY the token lifetime and what an expired token returns (probably 401).
+  ⚠ VERIFY the token lifetime and what an expired token returns (probably 401). The client
+  treats a 401 on a cached token as expiry: it fetches a new token and retries once.
+  ⚠ VERIFY the status the panel uses when overloaded; the client maps 429 and 503 to
+  `LupusOverloadError` with `retry_after`.
 - ⚠ VERIFY: one panel rejected a `tokenGet` with correct credentials (401) and accepted the
   same request the second time (observed 2026-12-16, cause unknown). The library repeats a
   rejected `tokenGet` once.

@@ -311,12 +311,14 @@ async def test_authentication_error_does_not_leak_the_password(
 
 
 @pytest.mark.parametrize(
-    ("status", "error"),
+    ("status", "error", "warmups"),
     [
-        pytest.param(401, LupusAuthenticationError, id="401-auth"),
-        pytest.param(404, LupusResponseError, id="404-response"),
-        pytest.param(500, LupusResponseError, id="500-response"),
-        pytest.param(503, LupusResponseError, id="503-response"),
+        # A 401 on a cached token is retried (see test_client_hardening), so the
+        # plain mapping is checked with a token fetched in the same call.
+        pytest.param(401, LupusAuthenticationError, 0, id="401-auth"),
+        pytest.param(404, LupusResponseError, 1, id="404-response"),
+        pytest.param(500, LupusResponseError, 1, id="500-response"),
+        pytest.param(503, LupusResponseError, 1, id="503-response"),
     ],
 )
 async def test_error_status_maps_to_library_exception(
@@ -324,9 +326,11 @@ async def test_error_status_maps_to_library_exception(
     make_client: ClientFactory,
     status: int,
     error: type[Exception],
+    warmups: int,
 ) -> None:
     client = make_client(panel.host)
-    await client.get_json(PANEL_COND)
+    for _ in range(warmups):
+        await client.get_json(PANEL_COND)
     panel.fail_next(status)
     with pytest.raises(error):
         await client.get_json(PANEL_COND)
