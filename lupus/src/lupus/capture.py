@@ -70,15 +70,12 @@ async def _read(
     endpoint: str,
     form: Mapping[str, str | int],
     redactor: Redactor | None = None,
-) -> RawResponse | None:
+) -> RawResponse:
     if endpoint not in READ_ONLY_ENDPOINTS:
         raise CaptureError(f"{endpoint} is not a read-only endpoint")
-    try:
-        response = await client.request_raw(
-            method, endpoint, form or None, check_status=False
-        )
-    except LupusConnectionError:
-        return None
+    response = await client.request_raw(
+        method, endpoint, form or None, check_status=False
+    )
     if redactor is not None and client.token:
         redactor.add_secret(client.token)
     return response
@@ -154,12 +151,16 @@ async def run_capture(
             response = None
             for _ in range(min(max(samples, 1), MAX_SAMPLES)):
                 started = clock()
-                response = await _read(client, method, endpoint, form, redactor)
+                try:
+                    response = await _read(client, method, endpoint, form, redactor)
+                except LupusConnectionError as err:
+                    if stem == "panelCondGet":
+                        message = f"the panel could not be reached ({err})"
+                        raise CaptureError(message) from err
+                    response = None
                 timings.append(round((clock() - started) * 1000, 1))
             latency[stem], methods[stem] = timings, method
             if response is None:
-                if stem == "panelCondGet":
-                    raise CaptureError("the panel could not be reached")
                 status[stem] = "error"
                 break
             status[stem] = response.status
@@ -174,12 +175,16 @@ async def run_capture(
             if types and dev_type not in types:
                 continue
             stem = f"{name}__{placeholders[raw]}"
-            response = await _read(
-                client, "POST", f"/action/{name}", {"id": raw}, redactor
-            )
             methods[stem] = "POST"
-            status[stem] = "error" if response is None else response.status
-            if response is not None and 200 <= response.status < 300:
+            try:
+                response = await _read(
+                    client, "POST", f"/action/{name}", {"id": raw}, redactor
+                )
+            except LupusConnectionError:
+                status[stem] = "error"
+                continue
+            status[stem] = response.status
+            if 200 <= response.status < 300:
                 bodies[stem] = response.body
 
     probes = (

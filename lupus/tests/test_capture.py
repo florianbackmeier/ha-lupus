@@ -424,6 +424,23 @@ async def test_failing_endpoint_is_recorded_as_error_and_capture_continues(
     assert (meta["status"]["nukiGet"], meta["status"]["systemGet"]) == ("error", 200)
 
 
+async def test_unreachable_panel_error_names_the_cause_but_not_the_host(
+    tmp_path: Path,
+) -> None:
+    client = LupusClient(
+        FaultySession(aiohttp.ClientConnectionError("panel.secret:443")),  # type: ignore[arg-type]
+        "panel.secret",
+        "user",
+        "pass",
+    )
+    with pytest.raises(CaptureError) as excinfo:
+        await run_capture(client, tmp_path, redactor=Redactor(), samples=1)
+    message = str(excinfo.value)
+    assert "could not be reached" in message
+    assert "ClientConnectionError" in message
+    assert "panel.secret" not in message
+
+
 class _NoRedaction(Redactor):
     def redact(self, text: str) -> str:
         return text

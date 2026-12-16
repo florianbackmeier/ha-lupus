@@ -21,8 +21,8 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 ## Owner actions (🧑) — Phase 0 stops here
 1. ~~Q2, Q3~~ answered 2026-12-16 (D-18): area 2 unused by the owner but supported via synthetic data; no write-test device, so task 11 is dropped.
 2. GitHub repo `florianbackmeier/ha-lupus` exists but is private with no description or topics: make it public, enable issues, set description and topics (needed for the HACS action).
-3. Create `.env` in the repo root: `LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD`, optional `LUPUS_HTTPS=1` (and `LUPUS_VERIFY_SSL=1` only with a valid certificate). Stop the ioBroker adapter. Then run in your own terminal:
-   `cd lupus && uv run --env-file ../.env python -m lupus.capture --out src/lupus/testing/fixtures --model XT2 --firmware <firmware>`
+3. Create `.env` in `lupus/`: `LUPUS_HOST`, `LUPUS_USER`, `LUPUS_PASSWORD`, optional `LUPUS_HTTPS=1` (and `LUPUS_VERIFY_SSL=1` only with a valid certificate). Stop the ioBroker adapter. Then run in your own terminal:
+   `cd lupus && uv run --env-file .env python -m lupus.capture --out src/lupus/testing/fixtures --model XT2 --firmware <firmware>`
    (model and firmware only name the folder). Review the redacted files (names, ids, log messages, camera and Nuki data) before committing (D-11). Claude never reads `.env`.
 4. GitHub settings: protect tags `v*` and `lupus-v*` (ruleset), create environments `release` and `pypi` with required reviewers (D-17).
 
