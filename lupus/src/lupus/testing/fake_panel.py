@@ -5,6 +5,7 @@ import base64
 import json
 import secrets
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -63,6 +64,9 @@ class FakePanel:
     _failures: list[int] = field(default_factory=list, init=False, repr=False)
     _in_flight: int = field(default=0, init=False, repr=False)
     _files: dict[str, bytes] = field(default_factory=dict, init=False, repr=False)
+    _endpoint_faults: dict[str, list[tuple[int, dict[str, str]]]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def _load_fixture(self) -> None:
         folder = Path(self.fixture)
@@ -98,6 +102,36 @@ class FakePanel:
     def fail_next(self, status: int) -> None:
         """Answer the next non-token request with ``status`` and an empty body."""
         self._failures.append(status)
+
+    def set_response(
+        self,
+        name: str,
+        body: str | bytes | Mapping[str, object],
+        *,
+        device_id: str | None = None,
+    ) -> None:
+        """Serve ``body`` for an endpoint (or for one device's form of it)."""
+        key = name if device_id is None else f"{name}__{device_id}"
+        if isinstance(body, Mapping):
+            body = json.dumps(dict(body))
+        self._files[key] = body.encode() if isinstance(body, str) else body
+
+    def fail_endpoint(
+        self,
+        name: str,
+        status: int,
+        *,
+        times: int = 1,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        """Answer the next ``times`` requests to ``name`` with ``status``."""
+        queue = self._endpoint_faults.setdefault(name, [])
+        queue.extend([(status, dict(headers or {}))] * times)
+
+    def clear_faults(self) -> None:
+        """Drop every queued failure."""
+        self._failures.clear()
+        self._endpoint_faults.clear()
 
     def _expected_auth(self) -> str:
         pair = f"{self.username}:{self.password}".encode()
@@ -144,6 +178,9 @@ class FakePanel:
             return web.Response(status=401)
         if self.concurrent_request_error and self._in_flight > 1:
             return web.Response(status=500, text="concurrent request")
+        if queue := self._endpoint_faults.get(name):
+            status, headers = queue.pop(0)
+            return web.Response(status=status, headers=headers)
         if self._failures:
             return web.Response(status=self._failures.pop(0))
         if name == "logout":

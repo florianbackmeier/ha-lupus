@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from .models import ArmMode, Device, DeviceType, LogEntry, PanelStatus
+from .models import ArmMode, Camera, Device, DeviceType, LogEntry, PanelStatus
 
 _RSSI = re.compile(r"\{WEB_MSG_[^}]+\}\s*(\d+)")
 _CONTACT = re.compile(r"\{WEB_MSG_(?:DC|DL)_([A-Z0-9_]+)\}")
@@ -377,3 +377,33 @@ def parse_edit_form(body: Any) -> Mapping[str, Any]:
     if isinstance(ssform := forms.get("ssform"), Mapping):
         return ssform
     return next((v for v in forms.values() if isinstance(v, Mapping)), {})
+
+
+CAMERA_SLOTS = range(1, 10)
+
+
+def parse_system_info(body: Any) -> Mapping[str, Any]:
+    """The ``sysform`` settings of a ``systemGet`` body, or ``{}``."""
+    sysform = _mapping(_mapping(body).get("forms")).get("sysform")
+    return sysform if isinstance(sysform, Mapping) else {}
+
+
+def parse_cameras(body: Any) -> tuple[Camera, ...]:
+    """Configured camera slots (those with a URL) of an ``ipcamGet`` body."""
+    form = _mapping(_mapping(_mapping(body).get("forms")).get("ipcamform"))
+    cameras = []
+    for slot in CAMERA_SLOTS:
+        url = form.get(f"url{slot}")
+        if not isinstance(url, str) or not url:
+            continue
+        cameras.append(
+            Camera(
+                slot=slot,
+                name=_text(form.get(f"name{slot}")),
+                url=url,
+                type=_to_int(form.get(f"type{slot}")) or 0,
+                digest_auth=_to_int(form.get(f"digest_auth{slot}")) == 1,
+                proxy=_to_int(form.get(f"proxy{slot}")) == 1,
+            )
+        )
+    return tuple(cameras)

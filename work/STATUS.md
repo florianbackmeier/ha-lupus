@@ -57,4 +57,4 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 ## Phase 1 notes
 - ⚠ VERIFY: `parse_panel_status` maps an out-of-range arm mode (not 0..4) to DISARMED; confirm the panel never sends one.
 - ⚠ VERIFY: overload status of the real panel (client maps 429/503); colour temperature formula (linear, may be mireds).
-- Slices done: 1 transport hardening, 2+3 models and parsers, 4 device merge and log tracker. Next: 5 LupusPanel facade, 6 FakePanel read-only checks.
+- Slices done: 1-6 (transport hardening, models, parsers, merge and log tracker, LupusPanel facade, FakePanel fault injection). Next: Phase 1 gate.
