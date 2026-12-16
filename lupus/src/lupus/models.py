@@ -1,0 +1,146 @@
+"""Frozen value models for panel status, devices and log rows (device-mapping §1-§3)."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import IntEnum
+from types import MappingProxyType
+from typing import Any, Self
+
+
+class ArmMode(IntEnum):
+    """Arm modes of an area (API reference §4.1)."""
+
+    DISARMED = 0
+    ARMED = 1
+    HOME1 = 2
+    HOME2 = 3
+    HOME3 = 4
+
+
+class DeviceType(IntEnum):
+    """Device types known to the library; every other number maps to ``UNKNOWN``."""
+
+    UNKNOWN = -1
+    DOOR_CONTACT = 4
+    WATER = 5
+    PANIC_BUTTON = 7
+    MOTION = 9
+    SMOKE = 11
+    GAS = 12
+    CARBON_MONOXIDE = 13
+    SMOKE_HEAT_V2 = 14
+    KEYPAD = 17
+    GLASS_BREAK = 19
+    TEMPERATURE = 20
+    MEDICAL_ALARM = 21
+    SIREN_INDOOR = 22
+    SIREN = 23
+    POWER_SWITCH = 24
+    REPEATER = 26
+    KEYPAD_OUTDOOR = 37
+    GLASS_BREAK_V2 = 39
+    STATUS_INDICATOR = 45
+    SIREN_OUTDOOR = 46
+    POWER_SWITCH_METER = 48
+    ELECTRIC_METER = 50
+    IR_CONTROLLER = 52
+    POWER_SWITCH_V2 = 53
+    ROOM_SENSOR = 54
+    NUKI = 57
+    HEAT = 58
+    DIMMER = 66
+    HUE = 74
+    SHUTTER = 76
+    LIGHT_SENSOR = 78
+    THERMOSTAT = 79
+    SMART_SWITCH = 81
+    SHOCK = 93
+
+    @classmethod
+    def from_raw(cls, raw: int) -> Self:
+        """Resolve a panel type number; unmapped numbers give ``UNKNOWN``."""
+        try:
+            return cls(raw)
+        except ValueError:
+            return cls.UNKNOWN
+
+    @property
+    def label(self) -> str:
+        """A human-readable name for device info."""
+        return self.name.replace("_", " ").lower()
+
+
+@dataclass(frozen=True, slots=True)
+class AreaStatus:
+    """Mode and alarm state of one area."""
+
+    area: int
+    mode: ArmMode
+    triggered: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PanelStatus:
+    """Panel-wide status from ``panelCondGet`` (API reference §4.1, §4.4)."""
+
+    mode_a1: int
+    mode_a2: int
+    alarm_ex: int
+    doors_open: bool
+    battery_ok: bool | None
+    tamper_ok: bool | None
+    interference_ok: bool | None
+    ac_ok: bool | None
+    gsm_ok: bool | None
+    rssi: int
+    reachable: bool
+
+    @property
+    def areas(self) -> tuple[AreaStatus, AreaStatus]:
+        """Both areas; ``alarm_ex`` names the area in alarm, in any arm mode."""
+        return (
+            AreaStatus(1, ArmMode(self.mode_a1), self.alarm_ex == 1),
+            AreaStatus(2, ArmMode(self.mode_a2), self.alarm_ex == 2),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Device:
+    """One panel device after merging its list row."""
+
+    device_id: str
+    name: str
+    area: int
+    zone: int
+    type: DeviceType
+    type_raw: int
+    type_name: str
+    rssi: int | None
+    reachable: bool
+    battery_ok: bool | None
+    tamper_ok: bool | None
+    cond_ok: bool | None
+    bypass: bool | None
+    bypass_tamper: bool | None
+    status: str | None
+    is_on: bool | None
+    alarm: bool | None
+    power_w: float | None
+    energy_kwh: float | None
+    raw: Mapping[str, Any] = field(compare=False, hash=False, default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Freeze a copy of ``raw`` so later changes to the source do not leak in."""
+        object.__setattr__(self, "raw", MappingProxyType(dict(self.raw)))
+
+
+@dataclass(frozen=True, slots=True)
+class LogEntry:
+    """One row of ``logsGet``."""
+
+    time: datetime | None
+    area: int | None
+    zone: int | None
+    message: str
+    raw_text: str
