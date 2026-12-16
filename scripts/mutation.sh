@@ -13,16 +13,17 @@ if [ ! -f "$src/parsers.py" ] || [ ! -f "$src/commands.py" ]; then
 fi
 cd "$root/lupus" || exit 1
 rm -rf mutants
-uv run --no-sync mutmut run
+uv run --no-sync mutmut run 2>&1 | tr "\r" "\n" > "$out.run"
 uv run --no-sync mutmut results > "$out.raw" 2>&1 || true
 python3 - "$out" <<'PY'
 import re, sys
-raw = open(sys.argv[1] + ".raw", encoding="utf-8").read()
-status = re.findall(r":\s*(killed|survived|timeout|no tests|suspicious|skipped)", raw)
-killed = sum(s in ("killed", "timeout") for s in status)
-relevant = sum(s != "skipped" for s in status)
-score = 100.0 * killed / relevant if relevant else 0.0
-line = f"killed {killed} of {relevant} = {score:.1f} %"
+run = open(sys.argv[1] + ".run", encoding="utf-8").read()
+# The last progress line: 🎉 killed, ⏰ timeout, 🤔 suspicious, 🙁 survived, 🫥 no tests.
+counts = re.findall(r"🎉 (\d+) 🫥 (\d+)\s+⏰ (\d+)\s+🤔 (\d+)\s+🙁 (\d+)", run)
+killed, no_tests, timeout, suspicious, survived = (int(n) for n in counts[-1]) if counts else (0,) * 5
+total = killed + no_tests + timeout + suspicious + survived
+score = 100.0 * (killed + timeout) / total if total else 0.0
+line = f"killed {killed + timeout} of {total} = {score:.1f} %"
 open(sys.argv[1], "w", encoding="utf-8").write(line + "\n")
 print(line)
 sys.exit(0 if score >= 90.0 else 1)

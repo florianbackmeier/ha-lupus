@@ -13,3 +13,5 @@ mutants/
 dist/
 work/ha-config/
 work/gates/ha-states.json
+work/gates/mutation.txt.raw
+work/gates/mutation.txt.run
