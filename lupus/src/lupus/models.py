@@ -145,3 +145,18 @@ class LogEntry:
     zone: int | None
     message: str
     raw_text: str
+
+
+@dataclass(frozen=True, slots=True)
+class Camera:
+    """One configured IP camera slot from ``ipcamGet``.
+
+    The URL usually carries credentials, so it is kept out of ``repr``.
+    """
+
+    slot: int
+    name: str
+    url: str = field(repr=False)
+    type: int
+    digest_auth: bool
+    proxy: bool

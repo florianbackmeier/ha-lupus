@@ -11,6 +11,7 @@ from .exceptions import (
     LupusResponseError,
     LupusTimeoutError,
 )
+from .panel import LupusPanel
 
 __all__ = [
     "LupusAuthenticationError",
@@ -19,6 +20,7 @@ __all__ = [
     "LupusConnectionError",
     "LupusError",
     "LupusOverloadError",
+    "LupusPanel",
     "LupusResponseError",
     "LupusTimeoutError",
     "RawResponse",
