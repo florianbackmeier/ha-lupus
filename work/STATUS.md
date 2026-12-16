@@ -2,8 +2,8 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 0 — all automated gate criteria pass; **pending owner** (see `work/gates/phase-0.md`).
-**Last gate:** Phase 0, 2026-12-16, PENDING OWNER.
+**Current phase:** 2 — slices 1-6 done, gate running (`work/gates/phase-2.md`); **pending owner** (release `0.1.0a1`).
+**Last gate:** Phase 1 signed off by the owner.
 
 ## Done in Phase 0
 - Tasks 2–9, 12, 13 (2026-12-15): references, vendored HA guidance, library and integration
@@ -61,3 +61,11 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - ⚠ VERIFY (Phase 2): the client replays a request once after a 401 on a cached token; decide whether command POSTs may be replayed.
 - Phase 3: diagnostics must redact `Camera.url` and the `sysform` settings.
 - Capability views moved to Phase 4 (D-22).
+
+## Phase 2 notes
+- Slices done: command builders, panel write methods, pending state, debounce, stateful FakePanel, README/CHANGELOG. Live tests and capture write flags dropped (D-18).
+- Security review of the write path fixed in D-25 (shutdown, lock OPEN once, ssform checks).
+- Mutation score on parsers and commands: 90.2 % (gate 90 %), thin margin; survivors are mostly error messages.
+- ⚠ VERIFY: write failure shape; 401 replay on POSTs; `turn_time` unit; setpoint/offset ranges; meter, shutter and thermostat form names; ssform control-character cleanup of `\r\n\f\t`; whether the panel accepts a full ssform with zero fields (D-24).
+- Integration (Phase 3) must: call `async_shutdown()` on unload; register SMS admin-only with cooldown and hourly cap; never retry SMS or log number/text.
+- 🧑 Owner releases `0.1.0a1` (TestPyPI, then PyPI). Claude never tags or publishes.
