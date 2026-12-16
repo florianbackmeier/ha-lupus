@@ -1,0 +1,21 @@
+{
+  "pssrows": [
+{"area": 1, "zone": 32, "type": 24, "type_f": "{D_TYPE_24}", "name": "Device 15", "id": "dev-15", "level": -1, "consumer_id": 0, "ammeter": 0, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_ON}"},
+{"area": 1, "zone": 3, "type": 48, "type_f": "{D_TYPE_48}", "name": "Device 16", "id": "dev-16", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSM_POWER}	24.5 {WEB_MSG_POWER_METER_ENERGY}	142.7 {WEB_MSG_POWER_METER_ENERGY_RECEIVED}	0.2"},
+{"area": 1, "zone": 7, "type": 48, "type_f": "{D_TYPE_48}", "name": "Device 17", "id": "dev-17", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_ON} {WEB_MSG_PSM_POWER}	49.5 {WEB_MSG_POWER_METER_ENERGY}	175.6 {WEB_MSG_POWER_METER_ENERGY_RECEIVED}	0.0"},
+{"area": 1, "zone": 34, "type": 48, "type_f": "{D_TYPE_48}", "name": "Device 18", "id": "dev-18", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_ON} {WEB_MSG_PSM_POWER}	164.8 {WEB_MSG_POWER_METER_ENERGY}	547.2 {WEB_MSG_POWER_METER_ENERGY_RECEIVED}	0.1"},
+{"area": 1, "zone": 2, "type": 24, "type_f": "{D_TYPE_24}", "name": "Device 19", "id": "dev-19", "level": -1, "consumer_id": 0, "ammeter": 0, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_OFF}"},
+{"area": 1, "zone": 21, "type": 24, "type_f": "{D_TYPE_24}", "name": "Device 20", "id": "dev-20", "level": -1, "consumer_id": 0, "ammeter": 0, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": ""},
+{"area": 1, "zone": 29, "type": 24, "type_f": "{D_TYPE_24}", "name": "Device 21", "id": "dev-21", "level": -1, "consumer_id": 0, "ammeter": 0, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_OFF}"},
+{"area": 1, "zone": 30, "type": 48, "type_f": "{D_TYPE_48}", "name": "Device 22", "id": "dev-22", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_OFF} {WEB_MSG_PSM_POWER}	0.0 {WEB_MSG_POWER_METER_ENERGY}	35.2 {WEB_MSG_POWER_METER_ENERGY_RECEIVED}	0.6"},
+{"area": 1, "zone": 33, "type": 48, "type_f": "{D_TYPE_48}", "name": "Device 23", "id": "dev-23", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "shutter_turn": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", 
+"status": "{WEB_MSG_PSS_OFF} {WEB_MSG_PSM_POWER}	0.0 {WEB_MSG_POWER_METER_ENERGY}	636.2 {WEB_MSG_POWER_METER_ENERGY_RECEIVED}	0.2"}]
+}

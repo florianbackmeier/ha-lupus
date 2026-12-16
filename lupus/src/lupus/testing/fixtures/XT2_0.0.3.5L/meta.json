@@ -1,0 +1,141 @@
+{
+  "model": "XT2",
+  "firmware": "0.0.3.5L",
+  "capture_date": "2026-12-16",
+  "synthetic": false,
+  "status": {
+    "panelCondGet": 200,
+    "deviceListGet": 200,
+    "deviceListPSSGet": 200,
+    "deviceListUPICGet": 200,
+    "nukiGet": 200,
+    "ipcamGet": 200,
+    "logsGet": 200,
+    "systemGet": 200,
+    "recordListGet": 200,
+    "deviceEditGet__dev-1": 200,
+    "deviceEditGet__dev-2": 200,
+    "deviceEditGet__dev-3": 200,
+    "deviceEditGet__dev-4": 200,
+    "deviceEditGet__dev-5": 200,
+    "deviceEditGet__dev-6": 200,
+    "deviceEditGet__dev-7": 200,
+    "deviceEditGet__dev-8": 200,
+    "deviceEditGet__dev-9": 200,
+    "deviceEditGet__dev-10": 200,
+    "deviceEditGet__dev-11": 200,
+    "deviceEditGet__dev-12": 200,
+    "deviceEditGet__dev-13": 200,
+    "deviceEditGet__dev-14": 200,
+    "deviceEditGet__dev-15": 200,
+    "deviceEditGet__dev-16": 200,
+    "deviceEditGet__dev-17": 200,
+    "deviceEditGet__dev-18": 200,
+    "deviceEditGet__dev-19": 200,
+    "deviceEditGet__dev-20": 200,
+    "deviceEditGet__dev-21": 200,
+    "deviceEditGet__dev-22": 200,
+    "deviceEditGet__dev-23": 200,
+    "probe_no_token": 200,
+    "probe_bad_token": 200
+  },
+  "method": {
+    "panelCondGet": "GET",
+    "deviceListGet": "GET",
+    "deviceListPSSGet": "GET",
+    "deviceListUPICGet": "GET",
+    "nukiGet": "GET",
+    "ipcamGet": "GET",
+    "logsGet": "POST",
+    "systemGet": "GET",
+    "recordListGet": "GET",
+    "deviceEditGet__dev-1": "POST",
+    "deviceEditGet__dev-2": "POST",
+    "deviceEditGet__dev-3": "POST",
+    "deviceEditGet__dev-4": "POST",
+    "deviceEditGet__dev-5": "POST",
+    "deviceEditGet__dev-6": "POST",
+    "deviceEditGet__dev-7": "POST",
+    "deviceEditGet__dev-8": "POST",
+    "deviceEditGet__dev-9": "POST",
+    "deviceEditGet__dev-10": "POST",
+    "deviceEditGet__dev-11": "POST",
+    "deviceEditGet__dev-12": "POST",
+    "deviceEditGet__dev-13": "POST",
+    "deviceEditGet__dev-14": "POST",
+    "deviceEditGet__dev-15": "POST",
+    "deviceEditGet__dev-16": "POST",
+    "deviceEditGet__dev-17": "POST",
+    "deviceEditGet__dev-18": "POST",
+    "deviceEditGet__dev-19": "POST",
+    "deviceEditGet__dev-20": "POST",
+    "deviceEditGet__dev-21": "POST",
+    "deviceEditGet__dev-22": "POST",
+    "deviceEditGet__dev-23": "POST"
+  },
+  "latency_ms": {
+    "panelCondGet": [
+      865.8,
+      190.0,
+      94.4,
+      73.5,
+      56.4
+    ],
+    "deviceListGet": [
+      188.8,
+      128.8,
+      149.9,
+      148.6,
+      252.0
+    ],
+    "deviceListPSSGet": [
+      108.9,
+      60.8,
+      625.1,
+      188.0,
+      165.8
+    ],
+    "deviceListUPICGet": [
+      67.4,
+      72.1,
+      63.3,
+      339.6,
+      58.2
+    ],
+    "nukiGet": [
+      69.4,
+      61.0,
+      305.2,
+      358.6,
+      94.7
+    ],
+    "ipcamGet": [
+      68.6,
+      64.3,
+      83.5,
+      96.2,
+      169.1
+    ],
+    "logsGet": [
+      341.5,
+      331.9,
+      78.6,
+      78.5,
+      20.7
+    ],
+    "systemGet": [
+      63.6,
+      55.0,
+      57.9,
+      55.2,
+      56.6
+    ],
+    "recordListGet": [
+      41.7,
+      32.4,
+      76.5,
+      50.2,
+      39.9
+    ]
+  }
+}

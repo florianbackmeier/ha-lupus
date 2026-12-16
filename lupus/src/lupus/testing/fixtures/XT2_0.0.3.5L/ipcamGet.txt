@@ -1,0 +1,6 @@
+{
+  "forms": {
+    "ipcamform": {
+"url1":"http://camera-1.invalid/stream","name1":"Device 9","type1":2,"digest_auth1":0,"found1":0,"proxy1":0,"event1":0,"model1":"","url2":"","name2":"","type2":0,"digest_auth2":0,"found2":0,"proxy2":0,"event2":0,"model2":"","url3":"","name3":"","type3":0,"digest_auth3":0,"found3":0,"proxy3":0,"event3":0,"model3":"","url4":"","name4":"","type4":0,"digest_auth4":0,"found4":0,"proxy4":0,"event4":0,"model4":"","url5":"","name5":"","type5":0,"digest_auth5":0,"found5":0,"proxy5":0,"event5":0,"model5":"","url6":"","name6":"","type6":0,"digest_auth6":0,"found6":0,"proxy6":0,"event6":0,"model6":"","url7":"","name7":"","type7":0,"digest_auth7":0,"found7":0,"proxy7":0,"event7":0,"model7":"","url8":"","name8":"","type8":0,"digest_auth8":0,"found8":0,"proxy8":0,"event8":0,"model8":""    }
+  }
+}
