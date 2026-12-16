@@ -9,7 +9,11 @@ All notable changes to the library are documented here, following
 - `LupusClient` transport: Basic auth, token and `X-Token`, one request in flight,
   control-character cleanup.
 - `python -m lupus.capture`: read-only capture of panel responses with redaction.
-- `lupus.testing.FakePanel`: HTTP fake of the panel (read endpoints).
+- `lupus.testing.FakePanel`: stateful HTTP fake of the panel (reads and writes).
+- `LupusPanel`: merged read model (fast and slow cycle) and every write of the API
+  reference: arm mode, switches, dimmers, Hue, shutters, thermostats, meters, IR, locks,
+  device settings and SMS, with pending state, debounce and `async_shutdown()`.
+- `lupus.commands`: validated command builders; no free text reaches the `exec` string.
 
 ### Fixed
 - HTTPS to panels that only offer RSA key exchange failed during the TLS handshake.

@@ -684,7 +684,9 @@ class TestDeviceEditForm:
             pytest.param({"bypass": True}, {"scond_bypass": 1}, id="int-from-bool"),
             pytest.param({"bypass": False}, {"scond_bypass": 0}, id="int-from-false"),
             pytest.param(
-                {"name": "", "bypass": 1}, {"sname": "", "scond_bypass": 1}, id="two"
+                {"name": "Door", "bypass": 1},
+                {"sname": "Door", "scond_bypass": 1},
+                id="two",
             ),
         ],
     )

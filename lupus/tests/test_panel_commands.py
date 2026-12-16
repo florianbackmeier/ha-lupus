@@ -441,10 +441,10 @@ async def test_lock_retries_until_result_is_one_with_the_given_delay(
     fake, panel = await build(lock_retry_delay=2.5)
     fake.write_result(0, times=2, endpoint="nukiCmd")
     fake.write_result(2, times=1, endpoint="nukiCmd")
-    await panel.async_lock("syn-07", LockAction.OPEN)
-    expected = wire(commands.lock("syn-07", LockAction.OPEN))
+    await panel.async_lock("syn-07", LockAction.UNLOCK)
+    expected = wire(commands.lock("syn-07", LockAction.UNLOCK))
     assert (sent(fake), sleep.calls) == ([expected] * 4, [2.5] * 3)
-    assert dict(panel.pending) == {("syn-07", "lock"): LockAction.OPEN}
+    assert dict(panel.pending) == {("syn-07", "lock"): LockAction.UNLOCK}
 
 
 async def test_lock_default_delay_is_one_second_and_first_success_does_not_sleep(

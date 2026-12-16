@@ -50,6 +50,7 @@ include = ["src/lupus", "tests", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-p no:pytest_homeassistant"
 markers = ["live: talks to a real panel; needs LUPUS_LIVE=1 and LUPUS_* variables (read-only)"]
 
@@ -87,3 +88,4 @@ mypy_path = "src"
 [tool.mutmut]
 paths_to_mutate = ["src/lupus/parsers.py", "src/lupus/commands.py"]
 tests_dir = ["tests"]
+also_copy = ["src/lupus"]
