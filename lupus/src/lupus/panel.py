@@ -111,6 +111,8 @@ class LupusPanel:
         self._pending_states = PendingStates(hold_window=hold_window, clock=clock)
         self._slots: dict[PendingKey, _Slot] = {}
         self._flushes: set[asyncio.Task[None]] = set()
+        self._lock_locks: dict[str, asyncio.Lock] = {}
+        self._closed = False
         self._status: PanelStatus | None = None
         self._sensors: list[Device] = []
         self._pss: list[Device] = []
@@ -311,7 +313,28 @@ class LupusPanel:
             raise LupusCommandError("This device does not support the command")
         return device
 
+    def _ensure_open(self) -> None:
+        if self._closed:
+            raise LupusCommandError("The panel object was shut down")
+
+    async def async_shutdown(self) -> None:
+        """Stop all timers and in-flight writes; later writes are refused.
+
+        Callers waiting on a debounced or retried write get ``CancelledError``.
+        """
+        self._closed = True
+        for slot in self._slots.values():
+            slot.handle.cancel()
+            slot.future.cancel()
+        self._slots.clear()
+        tasks = list(self._flushes)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self._pending_states.cancel_all()
+
     async def _post(self, command: Command) -> Any:
+        self._ensure_open()
         body = await self._client.post_json(command.endpoint, command.form)
         if _result(body) in _FALSE_RESULTS:
             raise LupusCommandError("The panel rejected the command")
@@ -325,7 +348,7 @@ class LupusPanel:
         observe: Callable[[], Any] | None = None,
     ) -> None:
         await self._post(command)
-        if key is not None:
+        if key is not None and not self._closed:
             self._pending_states.set(key, requested, observe)
 
     def _mode_observer(self, area: int) -> Callable[[], Any]:
@@ -448,27 +471,48 @@ class LupusPanel:
         await self._immediate(commands.ir_led_query(device_id))
 
     async def async_lock(self, device_id: str, action: LockAction) -> None:
-        """Unlock, lock or open a Nuki; the panel needs retries (API reference §6)."""
+        """Unlock, lock or open a Nuki; the panel needs retries (API reference §6).
+
+        ``OPEN`` is sent once: replaying it could open the door repeatedly (D-25).
+        """
+        self._ensure_open()
         self._device(device_id, frozenset({DeviceType.NUKI}))
         command = commands.lock(device_id, action)
-        for attempt in range(self._lock_retries):
-            body = await self._client.post_json(command.endpoint, command.form)
-            if _result(body) in (1, "1"):
-                self._pending_states.set((device_id, "lock"), action)
-                return
-            if attempt + 1 < self._lock_retries:
-                await self._sleep(self._lock_retry_delay)
+        task = asyncio.get_running_loop().create_task(
+            self._lock_attempts(device_id, action, command)
+        )
+        self._flushes.add(task)
+        task.add_done_callback(self._flushes.discard)
+        await task
+
+    async def _lock_attempts(
+        self, device_id: str, action: LockAction, command: Command
+    ) -> None:
+        attempts = 1 if action is LockAction.OPEN else self._lock_retries
+        lock = self._lock_locks.setdefault(device_id, asyncio.Lock())
+        async with lock:
+            for attempt in range(attempts):
+                self._ensure_open()
+                body = await self._client.post_json(command.endpoint, command.form)
+                if _result(body) in (1, "1"):
+                    self._pending_states.set((device_id, "lock"), action)
+                    return
+                if attempt + 1 < attempts:
+                    await self._sleep(self._lock_retry_delay)
         raise LupusCommandError("The lock did not accept the command")
 
     async def async_set_device_config(
         self, device_id: str, changes: Mapping[str, Any]
     ) -> None:
         """Change device settings: read the current form, merge, post it back."""
+        self._ensure_open()
         self._device(device_id, None)
         body = await self._client.post_json(EDIT_FORM, {"id": device_id})
         ssform = parse_edit_form(body)
         if not ssform:
             raise LupusCommandError("The panel returned no settings for the device")
+        if str(ssform.get("id")) != device_id:
+            raise LupusCommandError("The panel returned settings of another device")
         command = commands.build_device_edit_form(ssform, changes)
         await self._post(command)
         self._forms[EDIT_FORM, device_id] = dict(command.form)
@@ -488,6 +532,7 @@ class LupusPanel:
         self, key: PendingKey, command: Command, requested: Any
     ) -> None:
         """Set the pending state now; send the last command after a quiet period."""
+        self._ensure_open()
         token = self._pending_states.set(key, requested)
         if self._debounce <= 0:
             await self._send_debounced(key, command, token)
@@ -500,7 +545,10 @@ class LupusPanel:
         slot.handle.cancel()
         slot.command, slot.token = command, token
         slot.handle = loop.call_later(self._debounce, self._start_flush, key)
-        await asyncio.shield(slot.future)
+        # asyncio.wait leaves the shared future alone when this caller is cancelled and
+        # never logs an unretrieved failure, unlike asyncio.shield.
+        await asyncio.wait([slot.future])
+        slot.future.result()
 
     def _start_flush(self, key: PendingKey) -> None:
         task = asyncio.get_running_loop().create_task(self._flush(key))
@@ -511,8 +559,13 @@ class LupusPanel:
         slot = self._slots.pop(key)
         try:
             await self._send_debounced(key, slot.command, slot.token)
+        except asyncio.CancelledError:
+            slot.future.cancel()
+            raise
         except BaseException as err:
             slot.future.set_exception(err)
+            # Mark it retrieved: every caller may have been cancelled already.
+            slot.future.exception()
             if not isinstance(err, Exception):
                 raise
         else:

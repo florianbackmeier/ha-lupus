@@ -114,7 +114,9 @@ class FakePanel:
         self._load_fixture()
         app = web.Application()
         app.router.add_route("*", "/action/{name}", self._handle)
-        self._runner = web.AppRunner(app, handle_signals=False, access_log=None)
+        self._runner = web.AppRunner(
+            app, handle_signals=False, access_log=None, handler_cancellation=True
+        )
         await self._runner.setup()
         site = web.TCPSite(self._runner, host, port)
         await site.start()

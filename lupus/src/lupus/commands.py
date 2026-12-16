@@ -9,6 +9,7 @@ Nothing here talks to a panel.
 
 import math
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -23,8 +24,8 @@ type FormValue = str | int
 MAX_AUTO_OFF_SECONDS = 86_400
 MAX_DEVICE_ID = 64
 MAX_SMS_TEXT = 500
-_NUMBER = re.compile(r"\+?\d{3,20}")
-_INT_TEXT = re.compile(r"-?\d{1,18}")
+_NUMBER = re.compile(r"\+?\d{3,20}", re.ASCII)
+_INT_TEXT = re.compile(r"-?\d{1,18}", re.ASCII)
 
 
 class ShutterAction(StrEnum):
@@ -43,7 +44,7 @@ class LockAction(StrEnum):
     OPEN = "open"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
 class Command:
     """An endpoint and its form, in the order the panel expects."""
 
@@ -54,9 +55,15 @@ class Command:
         """Keep a read-only copy of the form."""
         object.__setattr__(self, "form", MappingProxyType(dict(self.form)))
 
+    def __repr__(self) -> str:
+        """Show the field names only: values can hold phone numbers and SMS text."""
+        return f"Command(endpoint={self.endpoint!r}, fields={list(self.form)!r})"
+
+    __str__ = __repr__
+
 
 def _int(value: object, name: str, low: int, high: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
+    if type(value) is not int:
         raise TypeError(f"{name} must be an int")
     if not low <= value <= high:
         raise ValueError(f"{name} must be {low}..{high}, got {value}")
@@ -66,9 +73,13 @@ def _int(value: object, name: str, low: int, high: int) -> int:
 def _number(value: object, name: str, low: float, high: float) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise TypeError(f"{name} must be a number")
-    if not math.isfinite(value) or not low <= value <= high:
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be {low}..{high}") from None
+    if not math.isfinite(number) or not low <= number <= high:
         raise ValueError(f"{name} must be {low}..{high}")
-    return float(value)
+    return number
 
 
 def _flag(value: object, name: str) -> bool:
@@ -80,6 +91,11 @@ def _flag(value: object, name: str) -> bool:
 def _is_control(char: str) -> bool:
     code = ord(char)
     return code < 32 or 127 <= code <= 159
+
+
+def _is_hidden(char: str) -> bool:
+    """Control or invisible format characters (bidi overrides, zero-width, BOM)."""
+    return unicodedata.category(char) in ("Cc", "Cf")
 
 
 def _device_id(value: object) -> str:
@@ -270,7 +286,7 @@ def _sms(number: object, text: object) -> tuple[str, str]:
     if not _NUMBER.fullmatch(number):
         raise ValueError("number must be digits with an optional leading +")
     if not 1 <= len(text) <= MAX_SMS_TEXT or any(
-        _is_control(c) and c != "\n" for c in text
+        _is_hidden(c) and c != "\n" for c in text
     ):
         raise ValueError("text must be 1..500 characters without control characters")
     return number, text
@@ -312,6 +328,13 @@ _CHANGE_KEYS = {
 }
 
 
+_FLAG_KEYS = frozenset(
+    {"bypass_tamper", "schar_latch_rpt", "always_off", "shutter_turn", "bypass"}
+)
+MAX_NAME = 64
+MAX_NOTIFY = 64
+
+
 def _coerce(current: object, value: object, key: str) -> FormValue:
     """Give ``value`` the type of the ssform's current value."""
     if isinstance(current, bool):
@@ -327,6 +350,28 @@ def _coerce(current: object, value: object, key: str) -> FormValue:
     raise ValueError(f"{key}: cannot use {type(value).__name__} here")
 
 
+def _check_setting(key: str, value: FormValue) -> None:
+    if key in _FLAG_KEYS:
+        if value not in (0, 1):
+            raise ValueError(f"{key} must be 0 or 1")
+    elif key.startswith("sresp_"):
+        if isinstance(value, str) or not 0 <= value <= 99:
+            raise ValueError(f"{key} must be 0..99")
+    elif key == "name":
+        if (
+            not isinstance(value, str)
+            or not 1 <= len(value) <= MAX_NAME
+            or any(_is_hidden(c) for c in value)
+        ):
+            raise ValueError("name must be 1..64 characters without control characters")
+    elif key == "send_notify" and (
+        not isinstance(value, str)
+        or len(value) > MAX_NOTIFY
+        or any(_is_hidden(c) for c in value)
+    ):
+        raise ValueError("send_notify must be at most 64 characters")
+
+
 def build_device_edit_form(
     ssform: Mapping[str, Any], changes: Mapping[str, Any]
 ) -> Command:
@@ -337,11 +382,15 @@ def build_device_edit_form(
     touch known settings of this device.
     """
     form: dict[str, Any] = dict(ssform)
+    for name, current in form.items():
+        if not isinstance(current, str | int):
+            raise ValueError(f"{name}: settings must be text or numbers")
     for key, value in changes.items():
         target = _CHANGE_KEYS.get(key)
         if target is None or target not in form:
             raise ValueError(f"{key} is not a changeable setting of this device")
         form[target] = _coerce(form[target], value, key)
+        _check_setting(key, form[target])
     return Command(
         "/action/deviceEditPost",
         {k: int(v) if isinstance(v, bool) else v for k, v in form.items()},

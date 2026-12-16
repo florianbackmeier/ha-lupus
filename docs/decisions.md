@@ -186,6 +186,19 @@ ioBroker drops ssform fields whose value is `0`, `false` or `""`. A browser subm
 form, and a dropped zero could silently reset a setting, so `build_device_edit_form` keeps
 every field. ⚠ VERIFY on hardware; writes stay untested on the owner's panel (D-18).
 
+## D-25 — Write-path hardening (accepted, Phase 2)
+From the Phase 2 security review:
+- `LockAction.OPEN` is sent once. `LOCK` and `UNLOCK` keep their retries, serialised per device
+  by an `asyncio.Lock`, so two callers never interleave.
+- `LupusPanel.async_shutdown()` cancels debounce timers, flush tasks, lock retry loops and
+  hold-window timers. Writes after it raise `LupusCommandError`. The integration calls it on unload.
+- The ssform write refuses a form whose `id` differs from the device id, non-scalar values, flags
+  outside 0/1, `sresp_*` outside 0..99, and names or `send_notify` that are too long or hold
+  control or format characters.
+- `Command` repr shows the field names only (no phone numbers or SMS text). Digits are ASCII only.
+- The integration must register the SMS action admin-only with a cooldown and an hourly cap, and
+  must never retry a failed SMS or log its number or text.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
