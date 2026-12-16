@@ -178,7 +178,12 @@ class LupusClient:
         ):
             return self._token
         try:
-            response = await self._send("GET", TOKEN_GET, None, None)
+            try:
+                response = await self._send("GET", TOKEN_GET, None, None)
+            except LupusAuthenticationError:
+                # Panels have been seen to reject a good login once (API reference §2).
+                # Only this read is repeated, never a command.
+                response = await self._send("GET", TOKEN_GET, None, None)
         except LupusAuthenticationError as err:
             attempt = "first request" if self._token is None else "renewal"
             raise LupusAuthenticationError(f"{err} ({attempt})") from err
@@ -242,7 +247,12 @@ class LupusClient:
             raise LupusResponseError(f"{endpoint} did not answer with JSON") from err
 
     async def logout(self) -> None:
-        """Call ``/action/logout`` once; never raises for transport errors."""
+        """Call ``/action/logout`` once; never raises for transport errors.
+
+        Without a token there is no session to end, so nothing is sent.
+        """
+        if self._token is None:
+            return
         try:
             await self.request_raw("GET", LOGOUT_ENDPOINT)
         except LupusConnectionError, LupusResponseError, LupusAuthenticationError:

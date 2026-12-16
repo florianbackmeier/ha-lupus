@@ -41,6 +41,7 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Security review findings deferred to Phases 1 and 3: D-17.
 
 ## ⚠ VERIFY items still open
+§2: `tokenGet` rejected once with a correct login, then accepted (cause unknown).
 `docs/lupusec-api-reference.md` §8: all 13 open; the capture answers 1–5, 7–9, 11–13 in part.
 
 ## Device types: support status
