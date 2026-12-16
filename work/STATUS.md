@@ -41,6 +41,8 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Security review findings deferred to Phases 1 and 3: D-17.
 
 ## ⚠ VERIFY items still open
+Capture `XT2_0.0.3.5L` is redacted but untracked until the owner approves it (D-11). The
+synthetic fixture writes `log_time` as a date string; the panel sends Unix seconds.
 §2: `tokenGet` rejected once with a correct login, then accepted (cause unknown).
 `docs/lupusec-api-reference.md` §8: all 13 open; the capture answers 1–5, 7–9, 11–13 in part.
 

@@ -25,14 +25,15 @@ never be armed, disarmed or switched by an automated run unless that is explicit
      for each device), stores raw response text **byte for byte** and the HTTP status, and
      measures latency per endpoint (5 samples).
    - **Redaction:** password, token, phone numbers, SMS text, camera URLs and credentials,
-     IP addresses, MAC addresses, serials and free-text names are replaced with stable
+     IP addresses, MAC addresses, Zigbee addresses (`ZM:…`), serials and free-text names are replaced with stable
      placeholders (`Device 3`, `+49000000000`). The same input always yields the same
-     placeholder.
+     placeholder. The capture tool also moves all event times by one offset, so that the
+     newest lands on 2000-01-01 12:00 UTC.
    - Redaction is a **text substitution on the raw response**. It never parses and
      re-serializes, so control characters survive. A test asserts that a fixture with raw
      `\t`/`\r`/`\f` inside strings still contains them after redaction.
    - A redaction test fails the build if a fixture contains an IPv4 or IPv6 address, a MAC
-     address (`([0-9A-Fa-f]{2}[:-]){5}`), an e-mail address, `user:pass@` in a URL, a `+`
+     address (`([0-9A-Fa-f]{2}[:-]){5}`), a Zigbee address, an e-mail address, `user:pass@` in a URL, a `+`
      followed by 8 or more digits, or a known secret string.
 2. Fixtures live in `lupus/src/lupus/testing/fixtures/<panel_model>_<firmware>/<endpoint>.txt`
    plus `meta.json` (model, firmware, capture date, latency). They ship as package data, so

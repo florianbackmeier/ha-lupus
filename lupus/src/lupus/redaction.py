@@ -29,6 +29,10 @@ IPV6 = re.compile(
     rf"|(?:{_H}:){{0,6}}{_H}?::(?:{_H}:){{0,6}}{_H}?)(?![\w:])"
 )
 MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")
+# The panel writes a Zigbee device's 8-byte hardware address as ``ZM:<16 hex digits>``.
+# Placeholders start with ten "f", which no real address does. (Leading zeros would read
+# as a phone number.)
+ZIGBEE = re.compile(r"(?<=ZM:)(?!f{10})[0-9A-Fa-f]{16}(?![0-9A-Fa-f])")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 URL_CREDENTIALS = re.compile(r"(?P<scheme>[A-Za-z][\w+.-]*://)[^/\s:@\"]+:[^/\s@\"]*@")
 PHONE = re.compile(
@@ -156,7 +160,7 @@ class Redactor:
 
     def redact(self, text: str) -> str:
         """Return ``text`` with secrets, identifiers, names, phone numbers, URLs, IP and
-        MAC addresses, e-mail addresses and URL credentials replaced.
+        MAC and Zigbee addresses, e-mail addresses and URL credentials replaced.
 
         JSON string values are redacted by key (case-insensitive substring match):
         ``name``/``sname`` → ``Device N``; keys containing ``pass``, ``pwd``, ``token``,
@@ -177,6 +181,7 @@ class Redactor:
         for kind, pattern, template in (
             ("email", EMAIL, "email-{n}"),
             ("mac", MAC, "mac-{n}"),
+            ("zigbee", ZIGBEE, "ffffffffff{n:06d}"),
             ("ipv4", IPV4, "ip-{n}.invalid"),
             ("ipv6", IPV6, "ip6-{n}.invalid"),
         ):
@@ -184,7 +189,9 @@ class Redactor:
         return PHONE.sub(self._phone, text)
 
     def _replacer(self, kind: str, template: str) -> Callable[[re.Match[str]], str]:
-        return lambda match: self._placeholder(kind, match[0], template)
+        return lambda match: self._placeholder(
+            kind, match[0], template, learn=kind == "zigbee"
+        )
 
     def _phone(self, match: re.Match[str]) -> str:
         if PHONE_PLACEHOLDER.fullmatch(match[0].strip()):
@@ -195,7 +202,7 @@ class Redactor:
 def find_leaks(text: str, secrets: Iterable[str] = ()) -> list[str]:
     """Names of the leak categories found in ``text``; empty if clean.
 
-    Categories: ``ipv4``, ``ipv6``, ``mac``, ``email``, ``url-credentials``, ``phone``
+    Categories: ``ipv4``, ``ipv6``, ``mac``, ``zigbee``, ``email``, ``url-credentials``, ``phone``
     (``+`` or ``00`` plus 8 or more digits, optionally split by spaces, dots, dashes or slashes, or a national number such as ``0171 2345678``; except ``+49000000NNN`` placeholders) and
     ``secret`` (a literal from ``secrets``). The result never contains the leaked value.
     """
@@ -206,6 +213,8 @@ def find_leaks(text: str, secrets: Iterable[str] = ()) -> list[str]:
         leaks.append("ipv6")
     if MAC.search(text):
         leaks.append("mac")
+    if ZIGBEE.search(text):
+        leaks.append("zigbee")
     if EMAIL.search(text):
         leaks.append("email")
     if URL_CREDENTIALS.search(text):

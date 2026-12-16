@@ -14,4 +14,5 @@ All notable changes to the library are documented here, following
 ### Fixed
 - HTTPS to panels that only offer RSA key exchange failed during the TLS handshake.
 - A token request the panel rejects once is repeated; logout no longer logs in first.
+- Captures redact Zigbee hardware addresses and move event times to a fixed date.
 - The capture tool now says why the panel could not be reached.

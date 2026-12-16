@@ -53,6 +53,11 @@ READ_ONLY_ENDPOINTS: frozenset[str] = frozenset(
 
 MAX_SAMPLES = 20
 
+_EVENT_TIME_FILES = ("logsGet", "recordListGet")
+_EVENT_TIME = re.compile(r'("(?:log_time|time)"\s*:\s*"?)(\d{9,11})(?!\d)')
+NEWEST_EVENT_TIME = 946728000
+"""2000-01-01 12:00 UTC: where the newest captured event is moved to."""
+
 _DEVICE_LISTS = (
     ("deviceListGet", "senrows"),
     ("deviceListPSSGet", "pssrows"),
@@ -103,6 +108,28 @@ def _device_ids(bodies: Mapping[str, bytes]) -> list[tuple[str, int | None]]:
             except TypeError, ValueError:
                 devices.setdefault(str(dev), None)
     return list(devices.items())
+
+
+def shift_event_times(texts: Mapping[str, str]) -> dict[str, str]:
+    """Move all event times by one offset, so that real dates and hours are not kept.
+
+    Order and spacing survive, within and across the log and the alarm history.
+    """
+    times = [
+        int(match[2])
+        for stem in _EVENT_TIME_FILES
+        for match in _EVENT_TIME.finditer(texts.get(stem, ""))
+    ]
+    shifted = dict(texts)
+    if not times:
+        return shifted
+    offset = NEWEST_EVENT_TIME - max(times)
+    for stem in _EVENT_TIME_FILES:
+        if stem in shifted:
+            shifted[stem] = _EVENT_TIME.sub(
+                lambda match: f"{match[1]}{int(match[2]) + offset}", shifted[stem]
+            )
+    return shifted
 
 
 async def run_capture(
@@ -211,7 +238,7 @@ async def run_capture(
     for _ in range(2):
         texts = {stem: redactor.redact(text) for stem, text in texts.items()}
     redacted: dict[str, bytes] = {}
-    for stem, text in texts.items():
+    for stem, text in shift_event_times(texts).items():
         found = redactor.leaks(text)
         if found:
             raise CaptureError(f"redaction left {', '.join(found)} in {stem}")
