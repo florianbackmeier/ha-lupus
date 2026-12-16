@@ -23,6 +23,9 @@ wins: update this file in the same change.
 
 - Base URL: `http://<host>` or `https://<host>`. The host may include a port. The panel uses
   a self-signed certificate, and ioBroker sets `rejectUnauthorized: false`.
+- **TLS ciphers** (observed on one panel, 2026-12-16): TLS 1.2 with `AES128-GCM-SHA256`,
+  i.e. static RSA key exchange and no forward secrecy. Python's default SSL context does
+  not offer it, so the library adds it. ⚠ VERIFY on other models and firmware.
 - Every request sends `Authorization: Basic base64(user:password)`.
 - Every request sends `Content-Type: application/x-www-form-urlencoded; charset=UTF-8`.
 - `GET /action/tokenGet` → `{"result":1,"message":"<token>"}`. ioBroker renews the token

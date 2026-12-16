@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ssl
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -256,15 +257,15 @@ async def test_default_scheme_is_http(make_client: ClientFactory) -> None:
 
 
 @pytest.mark.parametrize(
-    ("https", "verify_ssl", "scheme", "ssl_disabled"),
+    ("https", "verify_ssl", "scheme", "verify_mode"),
     [
-        pytest.param(True, False, "https", True, id="https-no-verify"),
-        pytest.param(True, True, "https", False, id="https-verify"),
-        pytest.param(False, True, "http", False, id="http"),
+        pytest.param(True, False, "https", ssl.CERT_NONE, id="https-no-verify"),
+        pytest.param(True, True, "https", ssl.CERT_REQUIRED, id="https-verify"),
+        pytest.param(False, True, "http", ssl.CERT_REQUIRED, id="http"),
     ],
 )
 async def test_request_url_and_ssl_argument(
-    https: bool, verify_ssl: bool, scheme: str, ssl_disabled: bool
+    https: bool, verify_ssl: bool, scheme: str, verify_mode: ssl.VerifyMode
 ) -> None:
     stand_in = FaultySession(aiohttp.ClientConnectionError("stop"))
     client = LupusClient(
@@ -280,7 +281,7 @@ async def test_request_url_and_ssl_argument(
     assert [url for _, url, _ in stand_in.calls] == [
         f"{scheme}://{HOST}/action/tokenGet"
     ]
-    assert [kw.get("ssl") is False for _, _, kw in stand_in.calls] == [ssl_disabled]
+    assert [kw["ssl"].verify_mode for _, _, kw in stand_in.calls] == [verify_mode]
 
 
 @pytest.mark.parametrize("exception", [*TIMEOUTS, *CONNECTION_ERRORS])

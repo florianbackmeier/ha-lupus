@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import ssl
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -37,6 +38,28 @@ class RawResponse:
 _CONTROL_TABLE = str.maketrans({"\r": None, "\n": None, "\f": None, "\t": " "})
 TOKEN_GET = "/action/tokenGet"  # noqa: S105
 LOGOUT_ENDPOINT = "/action/logout"
+
+
+# Python offers no static RSA key exchange by default, but panels negotiate nothing else
+# (API reference §2). Forward-secret suites stay preferred.
+_CIPHERS = (
+    "@SECLEVEL=2:ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:"
+    "AES128-GCM-SHA256:AES256-GCM-SHA384:!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM"
+)
+
+
+def _ssl_context(*, verify: bool) -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.set_ciphers(_CIPHERS)
+    if not verify:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+# Built at import: loading the CA store blocks, and Home Assistant imports off the loop.
+_VERIFYING_CONTEXT = _ssl_context(verify=True)
+_UNVERIFIED_CONTEXT = _ssl_context(verify=False)
 
 
 def clean_json_text(text: str) -> str:
@@ -74,7 +97,9 @@ class LupusClient:
         self._base_url = f"{'https' if https else 'http'}://{host}"
         credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
         self._auth_header = f"Basic {credentials}"
-        self._verify_ssl = verify_ssl or not https
+        self._ssl_context = (
+            _UNVERIFIED_CONTEXT if https and not verify_ssl else _VERIFYING_CONTEXT
+        )
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._token_ttl = token_ttl
         self._clock = clock or time.monotonic
@@ -118,7 +143,7 @@ class LupusClient:
                 data=None if form is None else dict(form),
                 headers=headers,
                 allow_redirects=False,
-                ssl=self._verify_ssl,
+                ssl=self._ssl_context,
                 timeout=self._timeout,
             ) as response:
                 body = await response.read()
