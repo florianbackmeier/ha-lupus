@@ -1,0 +1,1 @@
+{"logrows": [{"log_time": "1", "area": "2", "mode": "{AREA_MODE_1}", "action": "{LOG_MSG_DEVICE_LB}", "user": "", "source": "{WEB_MSG_DEVICE_AREA_ZONE}\t2\t1(Device 3)", "device_type": "{D_TYPE_9}", "msg": "{LOG_MSG_TRIGGER}"}]}

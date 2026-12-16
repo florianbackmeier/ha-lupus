@@ -1,0 +1,1 @@
+{"forms": {"ssform": {"sarea": 2, "szone": 4, "stype": 53, "sname": "Device 15", "id": "syn-15", "scond_bypass": 0, "bypass_tamper": 0, "always_off": 0, "send_notify": "", "su": 1}}}

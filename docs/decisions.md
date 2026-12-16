@@ -143,6 +143,22 @@ uv pin. Deferred, with the phase that owns them:
   switching are never tested on the owner's panel; everything that writes is marked
   "untested on hardware" in the support table until a user reports otherwise.
 
+## D-19 — No panel unique ID in the API (accepted, 2026-12-16)
+The XT2 capture (firmware 0.0.3.5L) exposes no serial, MAC or model in `systemGet`,
+`panelCondGet` or any other captured read endpoint (API reference §8 items 4, 5). The host is
+not an identifier. Decision for Phase 3:
+- the config entry has **no unique ID**; duplicates are refused with
+  `_async_abort_entries_match` on the normalised host (and port), which also protects the one
+  request in flight rule;
+- device registry identifiers are `(DOMAIN, f"{entry.entry_id}_{sid}")` and the panel device
+  uses `(DOMAIN, entry.entry_id)`;
+- reconfigure and reauth verify "same panel" by device fingerprint: at least one `sid` of the
+  stored device set must still be present (reauth/reconfigure abort `wrong_panel` otherwise);
+  this replaces the `unique_id_mismatch` wording in `docs/testing-strategy.md` §4;
+- `DeviceInfo` has no model or firmware for the panel; the model is shown only if the user
+  states it (not asked in v1); devices show `ver` as `sw_version`.
+⚠ VERIFY on other models (XT1 Plus, XT2 Plus, XT3): if one exposes an ID, use it and migrate.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0

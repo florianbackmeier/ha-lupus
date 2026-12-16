@@ -1,0 +1,6 @@
+{
+  "pssrows": [
+{"area": 1, "zone": 11, "type": 50, "type_f": "{D_TYPE_50}", "name": "Device 14", "id": "syn-14", "level": -1, "consumer_id": 0, "ammeter": 1, "always_off": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", "shutter_turn": 0, "status": "{WEB_MSG_PSM_POWER} 120.0 {WEB_MSG_POWER_METER_ENERGY} 33.1"},
+{"area": 2, "zone": 4, "type": 53, "type_f": "{D_TYPE_53}", "name": "Device 15", "id": "syn-15", "level": -1, "consumer_id": 0, "ammeter": 0, "always_off": 0, "hue": "-1", "sat": "-1", "ctemp": "-1", "hue_cmode": "-1", "hue_cie_x": "-1", "hue_cie_y": "-1", "hue_color_cap": "0", "nuki": "-1", "shutter_turn": 0, "status": "{WEB_MSG_PSS_OFF}"}
+]
+}
