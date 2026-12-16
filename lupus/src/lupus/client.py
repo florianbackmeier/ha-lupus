@@ -157,7 +157,9 @@ class LupusClient:
         if not check_status:
             return RawResponse(status, body)
         if status == 401:
-            raise LupusAuthenticationError("The panel rejected the credentials")
+            raise LupusAuthenticationError(
+                f"The panel rejected the credentials at {endpoint}"
+            )
         if 300 <= status < 400:
             raise LupusResponseError(
                 f"{endpoint} redirected (HTTP {status}); check the scheme and host",
@@ -175,7 +177,11 @@ class LupusClient:
             and self._clock() - self._token_time < self._token_ttl
         ):
             return self._token
-        response = await self._send("GET", TOKEN_GET, None, None)
+        try:
+            response = await self._send("GET", TOKEN_GET, None, None)
+        except LupusAuthenticationError as err:
+            attempt = "first request" if self._token is None else "renewal"
+            raise LupusAuthenticationError(f"{err} ({attempt})") from err
         try:
             token = json.loads(clean_json_text(response.text))["message"]
         except (ValueError, KeyError, TypeError) as err:
