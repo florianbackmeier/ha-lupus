@@ -78,9 +78,9 @@ never be armed, disarmed or switched by an automated run unless that is explicit
 ## 4. Integration test checklist (each item is a test or a parametrized case)
 
 - Config flow: success; `cannot_connect`, `invalid_auth`, `unknown` each recovering to
-  success; duplicate panel aborts `already_configured`; HTTPS with a self-signed certificate.
+  success; duplicate panel (same host) aborts `already_configured`; HTTPS with a self-signed certificate.
 - Reauth flow: success → `reauth_successful`, wrong password stays in the form,
-  `unique_id_mismatch` if a different panel answers.
+  `wrong_panel` if a different panel answers (no `unique_id_mismatch`: the panel has no unique ID, see decisions D-19; the check is a device fingerprint).
 - Reconfigure flow: host or scheme change → `reconfigure_successful`; a different panel aborts.
 - Options flow: arm-mode mapping validation (duplicates rejected), code set/cleared,
   Nuki–door link.

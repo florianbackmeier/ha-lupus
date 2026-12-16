@@ -207,7 +207,7 @@ Slices:
    - `async_update_slow()`: forms round-robin with a per-cycle request budget, UPIC, cameras, logs;
    - fast requests have priority and the slow cycle yields between requests;
    - `.status`, `.devices`, `.cameras`;
-   - `async_get_system_info()` returns the stable panel UID decided in Phase 0;
+   - `async_get_system_info()` returns the parsed `sysform` settings (no panel UID exists, D-19);
    - "list complete" flag, used for stale-device hysteresis.
 6. **FakePanel (read-only)** + fault injection (testing-strategy §3).
 
@@ -271,7 +271,7 @@ Slices:
    - the listener bridge for pending state (Phase 2.3).
 3. **`config_flow.py`:**
    - user step: host, username, password, HTTPS, verify SSL; no title, no interval;
-     `test-before-configure`; unique ID = panel UID;
+     `test-before-configure`; no unique ID, duplicate check by host and "same panel" check by device fingerprint (D-19, supersedes "unique ID = panel UID");
    - reauth and reconfigure (both check the unique ID);
    - options: alarm-mode mapping, code (D-7), Nuki door link.
 4. **`entity.py`:** base entity with `DeviceInfo` per the device mapping, availability from

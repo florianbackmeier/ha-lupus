@@ -211,19 +211,93 @@ validated integers and enums, never from free text.
   is logged.
 - **Nuki door link** (optional config): pairs a Nuki with a door contact for an "open" state.
 
-## 8. Known unknowns (to resolve in Phase 0)
-1. `status_ex` source for types 4, 24, 48, 53 (raw field? which list?).
-2. Token lifetime, expiry response, and behaviour when another client (the app) logs in.
-3. Failure shape of write endpoints; HTTP codes for wrong credentials vs. expired token.
-4. `systemGet` content: model, firmware, serial for `DeviceInfo` and the config entry unique ID.
-5. Stable unique ID for the panel itself. Candidates: serial or MAC from `systemGet`. The
-   host is not acceptable.
-6. Colour-temperature encoding of type 74 and light-level encoding of type 78.
-7. Whether type 66 devices without a dimmer ("Light Switch V2") report `level`.
-8. How a triggered alarm appears per area across `alarm_ex`, `alarm_status` and `recordListGet`,
-   including 24 h alarms while disarmed.
-9. Response times per endpoint on the user's panel. These set the polling budget.
-10. XT4 compatibility.
-11. Where `always_off` (types 24, 48, 53, 66) is read from: these types get no `deviceEditGet`, so it must be in `pssrows`.
-12. Whether the panel accepts a second connection (camera stream) while polling.
-13. Whether panel `rssi` is the GSM signal or something else.
+## 8. Known unknowns: status after the Phase 0 capture
+Capture: **XT2, firmware 0.0.3.5L**, 2026-12-16, fixtures in
+`lupus/src/lupus/testing/fixtures/XT2_0.0.3.5L/` (23 devices: types 4, 11, 24, 48, 93; one
+camera configured; no Nuki, no IR, area 2 unused). Writes were not captured (D-18). The
+details are in §9.
+
+| # | Question | Status |
+|---|---|---|
+| 1 | `status_ex` source for 4, 24, 48, 53 | **Resolved for 24 and 48:** raw string field `status_ex` in `deviceListGet.senrows` (`"1"` on, `"0"` off), always consistent with `{WEB_MSG_PSS_ON/OFF}` in `status`. `deviceListPSSGet.pssrows` has no `status_ex`. Type 4: `"0"` in all three rows, so the open state is **⚠ VERIFY** (needs a capture with an open contact). Type 53: no data. |
+| 2 | Token lifetime, expiry, second client | **Partly resolved:** read endpoints answer 200 with the full body **without** `X-Token` and with an invalid one (`probe_no_token`, `probe_bad_token`), so on this firmware the token is not enforced for reads. Whether writes need it, the lifetime and the app-login behaviour are **⚠ VERIFY** (keep the 60 s renewal). |
+| 3 | Failure shape of writes, 401 codes | **Deferred (D-18):** no writes, and no wrong-password probe by design. |
+| 4 | `systemGet` content | **Resolved:** `forms.sysform` holds settings only (`ac_t`, `jam_t`, `suspend_t`, `kp_lock`, `auto_logout`, `redirect_ssl`, `eth_bypass`, …). **No model, firmware or serial.** `DeviceInfo` can show neither from the API; the firmware is only visible per device (`ver`). |
+| 5 | Stable panel unique ID | **Resolved: none exists in any captured read endpoint.** See D-19. |
+| 6 | Type 74 colour temperature, type 78 light level | Open (no such devices). |
+| 7 | Type 66 without dimmer | Open (no type 66). `level` is `-1` in the type 24 and 48 rows (not applicable). |
+| 8 | Triggered alarm per area | **Partly resolved:** idle state captured (`alarm_ex "0"`, `mode_a1/a2 {AREA_MODE_0}`). Alarm history is in `recordListGet`; a log row `{LOG_MSG_TRIGGER}` exists. No active alarm captured: the 24 h and two-area cases stay **⚠ VERIFY** and are covered by synthetic data only. |
+| 9 | Response times | **Resolved**, see §9.4. |
+| 10 | XT4 | Open. |
+| 11 | Where `always_off` comes from | **Resolved:** `pssrows` carry `always_off` for types 24 and 48, and `ssform.always_off` exists too (every device answers `deviceEditGet`). |
+| 12 | Second connection (camera) while polling | Open (D-18: no camera stream test). |
+| 13 | What panel `rssi` is | **Resolved (not GSM):** `updates.rssi` is `"1"` while `sig_gsm` is `{WEB_MSG_NA}` and the log says GSM not ready. Its scale and meaning stay unknown; do not expose it as a GSM signal. |
+
+## 9. Captured facts (XT2, firmware 0.0.3.5L)
+These corrections and additions win over the ioBroker-derived text above.
+
+### 9.1 Shapes and types
+- Numbers are often **strings**: `alarm_ex "0"`, `mode "0"`, `status_ex "0"`, `rssi "1"`,
+  `ammeter "0"`. Some rows mix strings and ints (`bypass 0`, `su 1`, `area 1`, `zone 20`).
+  Parse with tolerant int conversion.
+- `panelCondGet.updates` also has `mode_a1` / `mode_a2` (`{AREA_MODE_n}` tokens, n = mode),
+  `battery_ex`, `fw_updated`, `fw_auto`, `fw_skipbat`, `battery`, `tamper`, `interference`,
+  `ac_activation` (state tokens such as `{WEB_MSG_NORMAL}`) and `sys_in_inst`. The mode
+  value used by ioBroker is `forms.pcondform1.mode` / `pcondform2.mode` (string `"0"`..`"4"`);
+  those forms also carry `f_arm` (meaning **⚠ VERIFY**).
+- `deviceListGet.senrows` contains **all** devices, including power switches, and uses key
+  **`sid`**. `deviceListPSSGet.pssrows` repeats the power devices with key **`id`** and adds
+  `level` (`-1`), `consumer_id`, `always_off`. Merge key: `sid or id`.
+- Row keys: `area`, `zone`, `type`, `type_f` (`{D_TYPE_n}`), `name`, `tag`, `cond`, `cond_ok`,
+  `battery`, `battery_ok`, `tamper`, `tamper_ok`, `bypass`, `bypass_tamper`, `rssi`,
+  `resp_mode` (list of 6 ints), `ammeter`, `ver` (device firmware, e.g. `SVGS5`),
+  `su`, `alarm_status`, `status_ex`, `status`, and the colour keys `hue`, `sat`, `ctemp`,
+  `hue_cmode`, `hue_cie_x`, `hue_cie_y`, `hue_color_cap`, `nuki`, `shutter_turn` (all `-1`/`0`
+  when not applicable).
+- `rssi` token form: `{WEB_MSG_STRONG}\t6`, `{WEB_MSG_GOOD}\t5`, or `{WEB_MSG_NA}` (no number
+  → `reachable` false). Seen on 5 of 23 devices (door contacts, a smoke detector, a type 24
+  with empty `status`); these may be asleep or wired, **⚠ VERIFY** the cause before using it as
+  "unavailable".
+- Power `status`: `{WEB_MSG_PSM_POWER}\t<W> {WEB_MSG_POWER_METER_ENERGY}\t<kWh>
+  {WEB_MSG_POWER_METER_ENERGY_RECEIVED}\t<kWh>` (the last one is new: energy fed back), optionally
+  preceded by `{WEB_MSG_PSS_ON}` / `{WEB_MSG_PSS_OFF}`. One type 48 (`status_ex "0"`, no PSS token)
+  reported 24.5 W: `status_ex` is the on/off source, not the power value.
+- `deviceEditGet`: `updates` = `id2` (`<sid> / ZM:<radio address>`; the address is redacted
+  in the fixtures), `ver`, `cap` (`{WEB_MSG_ROUTER}` for mains devices), `title`; `forms.ssform`
+  has ~100 keys (`sname`, `sarea`, `szone`, `stype`, `scond_bypass`, `bypass_tamper`,
+  `always_off`, `send_notify`, `sresp_*`, `vol_*`, `bxsr_*`, …) and `su`.
+- `ipcamGet.forms.ipcamform`: indexed keys `url1..8`, `name1..8`, `type1..8`, `digest_auth`,
+  `found`, `proxy`, `event`, `model`. `nukiGet.forms.nukiform`: `url1..5`, `token1..5`
+  (secret; redacted, empty here).
+- `systemGet` and `recordListGet` both answer **GET**. `recordListGet.logrows`: `uid`, `time`,
+  `area`, `zone`, `sid`, `name`, `type_f`, `type`, `user`, `event` (`{ALARM_HISTORY_n}` plus
+  optional tab-separated argument), `mark_read`.
+- `logsGet.logrows`: `log_time`, `area`, `mode`, `action` (`{LOG_MSG_*}`), `user`, `source`,
+  `device_type`, `msg`. Device events have `source` =
+  `{WEB_MSG_DEVICE_AREA_ZONE}\t<area>\t<zone>(<name>)`: the zone is followed by the name in
+  parentheses, so match `(\d+)\s*\(` or just take the digits. System events have
+  `source` `{LOG_MSG_ALARM}` and empty area. `max_count=10` returned 10 rows; the capture
+  masks the event times, so ordering is as received.
+
+### 9.2 Device types on this panel
+| Type | Count | `type_f` | Notes |
+|---|---|---|---|
+| 11 | 9 | `{D_TYPE_11}` | smoke/heat; `resp_mode [0,0,0,0,0,6]` |
+| 4 | 3 | `{D_TYPE_4}` | door contact; `status` `{WEB_MSG_DC_CLOSE}` or empty |
+| 93 | 2 | `{D_TYPE_93}` | shock; one had `{WEB_MSG_LOW_BATTERY}` / `battery_ok "0"` |
+| 24 | 4 | `{D_TYPE_24}` | power switch (router, firmware `PRS3CH1_…`) |
+| 48 | 5 | `{D_TYPE_48}` | power switch with meter (`ammeter "1"`, `PSMP5_…`) |
+
+### 9.3 Panel facts that change the plan
+- No panel serial, MAC or model anywhere (D-19). Device `sid` values are radio addresses.
+- Reads need no `X-Token` (§8 item 2). The client keeps sending it.
+- TLS: the panel needs RSA key exchange ciphers (owner commit `c423439`), see `client.py`.
+
+### 9.4 Latency (ms, 5 samples, median / max; first sample is cold)
+panelCondGet 94 / 866, deviceListGet 150 / 252, deviceListPSSGet 166 / 625,
+deviceListUPICGet 67 / 340, nukiGet 95 / 359, ipcamGet 84 / 169, logsGet 79 / 342,
+systemGet 57 / 64, recordListGet 42 / 77. Per-device forms were single requests (not timed).
+One fast cycle (panelCondGet + deviceListGet + deviceListPSSGet) is about 410 ms median,
+about 20 % of a 2 s interval, so the **2 s fast / 60 s slow** split in D-6 holds
+(testing-strategy §6: raise the interval only above 50 %). 23 `deviceEditGet` forms at
+~100 ms are ~2.5 s of slow-cycle time; spread them round-robin anyway.

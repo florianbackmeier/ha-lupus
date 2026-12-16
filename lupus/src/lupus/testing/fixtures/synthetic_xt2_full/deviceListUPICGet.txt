@@ -1,0 +1,15 @@
+{
+  "upicrows": [
+    {
+      "id": "syn-16",
+      "type": 52,
+      "type_f": "{D_TYPE_52}",
+      "name": "Device 16",
+      "area": 1,
+      "zone": 12,
+      "appliance_1.mode_name_1": "",
+      "mode_name_1": "Cool",
+      "mode_name_2": "Heat"
+    }
+  ]
+}
