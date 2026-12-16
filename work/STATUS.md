@@ -24,7 +24,7 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
    reviewers (D-17). CI now also runs on `claude/**` branches; check the first run.
 2. Review `lupus/src/lupus/testing/fixtures/XT2_0.0.3.5L/` once more for anything personal
    (device names are `Device N`, ids `dev-N`; check `logsGet`, `recordListGet`, `ipcamGet`).
-3. Decide the event-time finding in the gate report (trim `recordListGet.txt`/`logsGet.txt` to the newest few rows, coarsen `capture_date` in `meta.json`).
+3. Event-time finding: owner decided to keep the capture unchanged (2026-12-16).
 4. Phase 0 sign-off after reading `work/gates/phase-0.md`; the HACS job in CI fails only because the repo is private.
 
 ## Next
