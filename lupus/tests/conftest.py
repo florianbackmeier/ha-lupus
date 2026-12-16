@@ -9,9 +9,16 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from helpers import PASSWORD, USER
+from hypothesis import HealthCheck, settings
 
 from lupus import LupusClient
 from lupus.testing import FakePanel
+
+# mutmut runs one test function from several executors; the check only warns about that.
+settings.register_profile(
+    "lupus", suppress_health_check=[HealthCheck.differing_executors]
+)
+settings.load_profile("lupus")
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
