@@ -53,3 +53,8 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 | 24 | power switch | real (4) | – | – | read only |
 | 48 | power switch + meter | real (5) | – | – | read only |
 | 5, 9, 17, 37, 50, 52, 53, 54, 57, 66, 74, 76, 78, 79, 81 | various | synthetic only | – | – | no |
+
+## Phase 1 notes
+- ⚠ VERIFY: `parse_panel_status` maps an out-of-range arm mode (not 0..4) to DISARMED; confirm the panel never sends one.
+- ⚠ VERIFY: overload status of the real panel (client maps 429/503); colour temperature formula (linear, may be mireds).
+- Slices done: 1 transport hardening, 2+3 models and parsers. Next: 4 device merge, 5 LupusPanel facade, 6 FakePanel read-only checks.

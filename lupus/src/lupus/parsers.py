@@ -1,0 +1,367 @@
+"""Pure parsers for panel responses (API reference §4, §5).
+
+None of these raise on malformed input: the panel is the data source, and a bad value
+must not take the whole poll down.
+"""
+
+import re
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+from .models import ArmMode, Device, DeviceType, LogEntry, PanelStatus
+
+_RSSI = re.compile(r"\{WEB_MSG_[^}]+\}\s*(\d+)")
+_CONTACT = re.compile(r"\{WEB_MSG_(?:DC|DL)_([A-Z0-9_]+)\}")
+_DIMMER = re.compile(r"\{WEB_MSG_DIMMER_(ON|OFF)\}")
+_AREA_MODE = re.compile(r"\{AREA_MODE_(\d+)\}")
+_LOG_SOURCE = re.compile(r"\{WEB_MSG_DEVICE_AREA_ZONE\}\s+(\d+)\s+(\d+)")
+_NUMBER = re.compile(r"[-\d.]+")
+
+CTEMP_COLD, CTEMP_WARM = 169, 500
+KELVIN_COLD, KELVIN_WARM = 6500, 2200
+HUE_MAX = 254
+METER_TYPES = frozenset({DeviceType.POWER_SWITCH_METER, DeviceType.ELECTRIC_METER})
+SWITCH_TYPES = frozenset(
+    {
+        DeviceType.POWER_SWITCH,
+        DeviceType.POWER_SWITCH_METER,
+        DeviceType.POWER_SWITCH_V2,
+    }
+)
+DIMMER_TYPES = frozenset({DeviceType.DIMMER, DeviceType.HUE})
+
+
+def _token_number(raw: str | None, token: str) -> float | None:
+    if not raw:
+        return None
+    match = re.search(r"\{WEB_MSG_" + token + r"\}\s*(" + _NUMBER.pattern + ")", raw)
+    if match is None:
+        return None
+    try:
+        return float(match.group(1))
+    except ValueError:
+        return None
+
+
+def parse_rssi(raw: str | None) -> int:
+    """Signal strength from a ``{WEB_MSG_x}\\t<n>`` token; 0 when there is no number."""
+    match = _RSSI.search(raw or "")
+    return int(match.group(1)) if match else 0
+
+
+def parse_contact_status(raw: str | None) -> str | None:
+    """The state word of a door contact or lock token, such as ``OPEN``."""
+    match = _CONTACT.search(raw or "")
+    return match.group(1) if match else None
+
+
+def parse_dimmer_on(raw: str | None) -> bool | None:
+    """On/off from a dimmer token."""
+    match = _DIMMER.search(raw or "")
+    return None if match is None else match.group(1) == "ON"
+
+
+def parse_power_w(raw: str | None) -> float | None:
+    """Power in W."""
+    return _token_number(raw, "PSM_POWER")
+
+
+def parse_energy_kwh(raw: str | None) -> float | None:
+    """Energy in kWh (not the received energy)."""
+    return _token_number(raw, "POWER_METER_ENERGY")
+
+
+def parse_temperature_c(raw: str | None) -> float | None:
+    """Temperature in °C."""
+    return _token_number(raw, "TS_DEGREE")
+
+
+def parse_humidity_pct(raw: str | None) -> float | None:
+    """Relative humidity, clamped to 0..100."""
+    value = _token_number(raw, "RH_HUMIDITY")
+    return None if value is None else min(100.0, max(0.0, value))
+
+
+def parse_light(raw: str | None) -> float | None:
+    """Light level; ⚠ VERIFY whether this is a level (0..20) or lux."""
+    return _token_number(raw, "LM_LUX")
+
+
+def parse_wind_angle(raw: str | None) -> float | None:
+    """Wind direction in degrees."""
+    return _token_number(raw, "WIND_ANGLE")
+
+
+def parse_wind_strength(raw: str | None) -> float | None:
+    """Wind speed in km/h."""
+    return _token_number(raw, "WIND_STRENGTH")
+
+
+def parse_gust_strength(raw: str | None) -> float | None:
+    """Gust speed in km/h."""
+    return _token_number(raw, "GUST_STRENGTH")
+
+
+def parse_pressure_mbar(raw: str | None) -> float | None:
+    """Air pressure in mbar."""
+    return _token_number(raw, "PRESSURE")
+
+
+def parse_noise_db(raw: str | None) -> float | None:
+    """Noise in dB."""
+    return _token_number(raw, "NOISE")
+
+
+def parse_co2_ppm(raw: str | None) -> float | None:
+    """CO₂ in ppm."""
+    return _token_number(raw, "CO2")
+
+
+def parse_valve_pct(raw: str | None) -> float | None:
+    """Thermostat valve opening in %."""
+    return _token_number(raw, "TRV_VALVE")
+
+
+def parse_setpoint_c(raw: str | None) -> float | None:
+    """Thermostat setpoint in °C."""
+    return _token_number(raw, "TRV_SETPOINT")
+
+
+def parse_thermostat_off(raw: str | None) -> bool:
+    """The thermostat is off when the off token is present."""
+    return "{WEB_MSG_TRV_OFF}" in (raw or "")
+
+
+def parse_thermostat_auto(raw: str | None) -> bool | None:
+    """True in schedule mode, False in manual mode, None when neither token is there."""
+    text = raw or ""
+    if "{WEB_MSG_TRV_AUTO}" in text:
+        return True
+    if "{WEB_MSG_TRV_MANUAL}" in text:
+        return False
+    return None
+
+
+def _to_int(raw: Any) -> int | None:
+    if isinstance(raw, bool):
+        return int(raw)
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return int(raw.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def thermo_offset_from_raw(raw: str | int) -> float:
+    """Thermostat offset: tenths of a degree, rounded to 0.5 °C."""
+    tenths = _to_int(raw) or 0
+    return round(tenths * 2 / 10) / 2
+
+
+def on_off_time_from_raw(raw: str | int) -> float:
+    """Shutter run time: tenths of a second to seconds."""
+    return (_to_int(raw) or 0) / 10
+
+
+def hue_to_degrees(raw: int) -> int:
+    """Hue 0..254 to degrees (floor, as the ioBroker adapter does)."""
+    return 360 * raw // HUE_MAX
+
+
+def degrees_to_hue(degrees: int) -> int:
+    """Degrees to hue 0..254."""
+    return round(HUE_MAX * degrees / 360)
+
+
+def saturation_to_percent(raw: int) -> int:
+    """Saturation 0..254 to percent (floor)."""
+    return 100 * raw // HUE_MAX
+
+
+def percent_to_saturation(percent: int) -> int:
+    """Percent to saturation 0..254."""
+    return round(HUE_MAX * percent / 100)
+
+
+def ctemp_to_kelvin(ctemp: int) -> int:
+    """Colour temperature raw value to kelvin.
+
+    ⚠ VERIFY: this is ioBroker's linear mapping. 169..500 looks like mireds, which
+    would need 1e6/ctemp instead. Measure on a real bulb before relying on it.
+    """
+    span = (KELVIN_COLD - KELVIN_WARM) / (CTEMP_WARM - CTEMP_COLD)
+    return round(KELVIN_COLD - (ctemp - CTEMP_COLD) * span)
+
+
+def kelvin_to_ctemp(kelvin: int) -> int:
+    """Kelvin to the raw colour temperature (⚠ VERIFY, see ``ctemp_to_kelvin``)."""
+    span = (CTEMP_WARM - CTEMP_COLD) / (KELVIN_COLD - KELVIN_WARM)
+    return round(CTEMP_COLD + (KELVIN_COLD - kelvin) * span)
+
+
+def _flag(raw: Any) -> bool | None:
+    value = _to_int(raw)
+    return None if value not in (0, 1) else value == 1
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _mode(form_value: Any, token: Any) -> int:
+    mode = _to_int(form_value)
+    if mode is None and isinstance(token, str) and (m := _AREA_MODE.search(token)):
+        mode = int(m.group(1))
+    # An out-of-range mode cannot be represented; the panel only has 0..4.
+    return mode if mode is not None and mode in ArmMode else ArmMode.DISARMED
+
+
+def parse_panel_status(body: Any) -> PanelStatus:
+    """Parse a ``panelCondGet`` body (already decoded JSON)."""
+    root = _mapping(body)
+    updates = _mapping(root.get("updates"))
+    forms = _mapping(root.get("forms"))
+    rssi = _to_int(updates.get("rssi")) or 0
+    return PanelStatus(
+        mode_a1=_mode(
+            _mapping(forms.get("pcondform1")).get("mode"), updates.get("mode_a1")
+        ),
+        mode_a2=_mode(
+            _mapping(forms.get("pcondform2")).get("mode"), updates.get("mode_a2")
+        ),
+        alarm_ex=_to_int(updates.get("alarm_ex")) or 0,
+        doors_open=_to_int(updates.get("dc_ex")) == 0,
+        battery_ok=_flag(updates.get("battery_ok")),
+        tamper_ok=_flag(updates.get("tamper_ok")),
+        interference_ok=_flag(updates.get("interference_ok")),
+        ac_ok=_flag(updates.get("ac_activation_ok")),
+        gsm_ok=_flag(updates.get("sig_gsm_ok")),
+        rssi=rssi,
+        reachable=rssi > 0,
+    )
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _rssi(value: Any) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    return parse_rssi(_text(value))
+
+
+def _first(row: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if row.get(key) not in (None, ""):
+            return row[key]
+    return None
+
+
+def _is_on(device_type: DeviceType, row: Mapping[str, Any], status: str) -> bool | None:
+    if device_type in DIMMER_TYPES:
+        return parse_dimmer_on(status)
+    if device_type not in SWITCH_TYPES:
+        return None
+    # status_ex is authoritative; PSS rows lack it and only carry the status token.
+    status_ex = _flag(row.get("status_ex"))
+    if status_ex is not None:
+        return status_ex
+    if "{WEB_MSG_PSS_ON}" in status:
+        return True
+    return False if "{WEB_MSG_PSS_OFF}" in status else None
+
+
+def _parse_device(row: Mapping[str, Any]) -> Device | None:
+    device_id = _first(row, "sid", "id")
+    if device_id is None:
+        return None
+    raw_type = _to_int(_first(row, "type", "stype"))
+    device_type = DeviceType.from_raw(-1 if raw_type is None else raw_type)
+    status = _text(row.get("status"))
+    rssi = _rssi(row.get("rssi"))
+    alarm_status = row.get("alarm_status")
+    metered = device_type in METER_TYPES
+    return Device(
+        device_id=str(device_id),
+        name=_text(_first(row, "name", "sname")),
+        area=_to_int(row.get("area")) or 0,
+        zone=_to_int(row.get("zone")) or 0,
+        type=device_type,
+        type_raw=-1 if raw_type is None else raw_type,
+        type_name=device_type.label
+        if device_type is not DeviceType.UNKNOWN
+        else f"type {raw_type}",
+        rssi=rssi,
+        reachable=rssi is None or rssi > 0,
+        battery_ok=_flag(row.get("battery_ok")),
+        tamper_ok=_flag(row.get("tamper_ok")),
+        cond_ok=_flag(row.get("cond_ok")),
+        bypass=_flag(row.get("bypass")),
+        bypass_tamper=_flag(row.get("bypass_tamper")),
+        status=parse_contact_status(status),
+        is_on=_is_on(device_type, row, status),
+        alarm=None
+        if "alarm_status" not in row
+        else bool(alarm_status) and alarm_status != "0",
+        power_w=parse_power_w(status) if metered else None,
+        energy_kwh=parse_energy_kwh(status) if metered else None,
+        raw=row,
+    )
+
+
+def parse_device_rows(body: Any, list_name: str) -> list[Device]:
+    """Parse one device list (``senrows``, ``pssrows`` or ``upicrows``)."""
+    rows = _mapping(body).get(list_name)
+    if not isinstance(rows, list):
+        return []
+    devices = (_parse_device(row) for row in rows if isinstance(row, Mapping))
+    return [device for device in devices if device is not None]
+
+
+def _log_time(raw: Any) -> datetime | None:
+    if isinstance(raw, bool):
+        return None
+    epoch = _to_int(raw)
+    if epoch is not None:
+        try:
+            return datetime.fromtimestamp(epoch, UTC)
+        except OverflowError, OSError, ValueError:
+            return None
+    if isinstance(raw, str):
+        try:
+            return datetime.strptime(raw.strip(), "%Y-%m-%d %H:%M:%S").replace(
+                tzinfo=UTC
+            )
+        except ValueError:
+            return None
+    return None
+
+
+def parse_log_rows(body: Any) -> list[LogEntry]:
+    """Parse ``logsGet`` in the order received."""
+    rows = _mapping(body).get("logrows")
+    if not isinstance(rows, list):
+        return []
+    entries = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        match = _LOG_SOURCE.search(_text(row.get("source")))
+        message = _text(row.get("msg"))
+        entries.append(
+            LogEntry(
+                time=_log_time(row.get("log_time")),
+                area=int(match.group(1)) if match else None,
+                zone=int(match.group(2)) if match else None,
+                message=message,
+                raw_text=message,
+            )
+        )
+    return entries
