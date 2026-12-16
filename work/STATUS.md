@@ -2,8 +2,8 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 0 — capture done and merged; gate in `work/gates/phase-0.md`.
-**Last gate:** Phase 0, 2026-12-16 (see the report for the verdict).
+**Current phase:** 0 — all automated gate criteria pass; **pending owner** (see `work/gates/phase-0.md`).
+**Last gate:** Phase 0, 2026-12-16, PENDING OWNER.
 
 ## Done in Phase 0
 - Tasks 2–9, 12, 13 (2026-12-15): references, vendored HA guidance, library and integration
@@ -24,7 +24,8 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
    reviewers (D-17). CI now also runs on `claude/**` branches; check the first run.
 2. Review `lupus/src/lupus/testing/fixtures/XT2_0.0.3.5L/` once more for anything personal
    (device names are `Device N`, ids `dev-N`; check `logsGet`, `recordListGet`, `ipcamGet`).
-3. Phase 0 sign-off after reading `work/gates/phase-0.md`.
+3. Decide the event-time finding in the gate report (trim `recordListGet.txt`/`logsGet.txt` to the newest few rows, coarsen `capture_date` in `meta.json`).
+4. Phase 0 sign-off after reading `work/gates/phase-0.md`; the HACS job in CI fails only because the repo is private.
 
 ## Next
 - Phase 1 (library read path) after the owner signs off Phase 0. Start with slice 1 (transport
