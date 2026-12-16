@@ -41,6 +41,8 @@ _CONTROL_TABLE = str.maketrans({"\r": None, "\n": None, "\f": None, "\t": " "})
 TOKEN_GET = "/action/tokenGet"  # noqa: S105
 LOGOUT_ENDPOINT = "/action/logout"
 OVERLOAD_STATUSES = frozenset({429, 503})
+MAX_RETRY_AFTER = 300.0
+MAX_BODY_BYTES = 8 * 1024 * 1024
 
 
 def _retry_after(value: str | None) -> float | None:
@@ -51,7 +53,9 @@ def _retry_after(value: str | None) -> float | None:
         seconds = float(value)
     except ValueError:
         return None
-    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return min(seconds, MAX_RETRY_AFTER)
 
 
 # Python offers no static RSA key exchange by default, but panels negotiate nothing else
@@ -82,6 +86,21 @@ def clean_json_text(text: str) -> str:
     ``\\r``, ``\\n`` and ``\\f`` are removed, ``\\t`` becomes a space (API reference §2).
     """
     return text.translate(_CONTROL_TABLE)
+
+
+async def _read_capped(
+    response: aiohttp.ClientResponse, endpoint: str, status: int
+) -> bytes:
+    """Read the body, refusing anything above ``MAX_BODY_BYTES``."""
+    declared = response.content_length
+    if declared is not None and declared > MAX_BODY_BYTES:
+        raise LupusResponseError(f"{endpoint} body is too large", status=status)
+    body = bytearray()
+    async for chunk in response.content.iter_chunked(64 * 1024):
+        body += chunk
+        if len(body) > MAX_BODY_BYTES:
+            raise LupusResponseError(f"{endpoint} body is too large", status=status)
+    return bytes(body)
 
 
 class LupusClient:
@@ -160,8 +179,8 @@ class LupusClient:
                 ssl=self._ssl_context,
                 timeout=self._timeout,
             ) as response:
-                body = await response.read()
                 status = response.status
+                body = await _read_capped(response, endpoint, status)
                 retry_after = _retry_after(response.headers.get("Retry-After"))
         except TimeoutError as err:
             raise LupusTimeoutError(f"Timeout calling {endpoint}") from err

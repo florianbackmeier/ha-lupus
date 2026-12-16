@@ -4,6 +4,7 @@ None of these raise on malformed input: the panel is the data source, and a bad 
 must not take the whole poll down.
 """
 
+import math
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -11,11 +12,14 @@ from typing import Any
 
 from .models import ArmMode, Camera, Device, DeviceType, LogEntry, PanelStatus
 
-_RSSI = re.compile(r"\{WEB_MSG_[^}]+\}\s*(\d+)")
+# Digit runs are bounded and anchored so int() cannot hit Python's digit limit and
+# [^{}] keeps the search linear on inputs that repeat "{WEB_MSG_".
+_NUM = r"(?<!\d)(\d{1,9})(?!\d)"
+_RSSI = re.compile(r"\{WEB_MSG_[^{}]+\}\s*" + _NUM)
 _CONTACT = re.compile(r"\{WEB_MSG_(?:DC|DL)_([A-Z0-9_]+)\}")
 _DIMMER = re.compile(r"\{WEB_MSG_DIMMER_(ON|OFF)\}")
-_AREA_MODE = re.compile(r"\{AREA_MODE_(\d+)\}")
-_LOG_SOURCE = re.compile(r"\{WEB_MSG_DEVICE_AREA_ZONE\}\s+(\d+)\s+(\d+)")
+_AREA_MODE = re.compile(r"\{AREA_MODE_" + _NUM + r"\}")
+_LOG_SOURCE = re.compile(r"\{WEB_MSG_DEVICE_AREA_ZONE\}\s+" + _NUM + r"\s+" + _NUM)
 _NUMBER = re.compile(r"[-\d.]+")
 
 CTEMP_COLD, CTEMP_WARM = 169, 500
@@ -39,9 +43,10 @@ def _token_number(raw: str | None, token: str) -> float | None:
     if match is None:
         return None
     try:
-        return float(match.group(1))
+        value = float(match.group(1))
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 def parse_rssi(raw: str | None) -> int:
@@ -279,7 +284,7 @@ def _is_on(device_type: DeviceType, row: Mapping[str, Any], status: str) -> bool
 
 
 def _parse_device(row: Mapping[str, Any]) -> Device | None:
-    device_id = _first(row, "sid", "id")
+    device_id = _first(row, "id", "sid")
     if device_id is None:
         return None
     raw_type = _to_int(_first(row, "type", "stype"))

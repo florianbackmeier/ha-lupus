@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import Any
 
 from .client import LupusClient
-from .exceptions import LupusAuthenticationError, LupusError
+from .exceptions import LupusAuthenticationError, LupusError, LupusOverloadError
 from .merge import LogTracker, assign_logs, merge_device_lists, merge_form
 from .models import Camera, Device, DeviceType, LogEntry, PanelStatus
 from .parsers import (
@@ -140,7 +140,8 @@ class LupusPanel:
                 await self._no_fast.wait()
                 try:
                     return await coro
-                except LupusAuthenticationError:
+                except LupusAuthenticationError, LupusOverloadError:
+                    # Overload aborts the cycle so the caller can back off.
                     raise
                 except LupusError as err:
                     errors.append(err)
@@ -148,28 +149,33 @@ class LupusPanel:
                     _LOGGER.debug("Slow update job failed: %s", type(err).__name__)
                     return None
 
-            upic = await run(self._client.get_json(UPIC_LIST))
-            self._upic_ok = upic is not None
-            if upic is not None:
-                self._upic = parse_device_rows(upic, "upicrows")
-            cameras = await run(self._client.get_json(CAMERAS))
-            if cameras is not None:
-                self._cameras = parse_cameras(cameras)
-            logs = await run(self._client.post_json(LOGS, {"max_count": LOG_ROWS}))
-            self._new_logs = ()
-            if logs is not None:
-                self._logs = parse_log_rows(logs)
-                self._new_logs = tuple(self._tracker.update(self._logs))
-            jobs = self._form_jobs()
-            take = min(self._form_budget, len(jobs))
-            for offset in range(take):
-                endpoint, device_id = jobs[(self._cursor + offset) % len(jobs)]
-                body = await run(self._client.post_json(endpoint, {"id": device_id}))
-                if body is not None:
-                    self._forms[endpoint, device_id] = parse_edit_form(body)
-            if jobs:
-                self._cursor = (self._cursor + take) % len(jobs)
-            self._rebuild()
+            try:
+                upic = await run(self._client.get_json(UPIC_LIST))
+                self._upic_ok = upic is not None
+                if upic is not None:
+                    self._upic = parse_device_rows(upic, "upicrows")
+                cameras = await run(self._client.get_json(CAMERAS))
+                if cameras is not None:
+                    self._cameras = parse_cameras(cameras)
+                logs = await run(self._client.post_json(LOGS, {"max_count": LOG_ROWS}))
+                self._new_logs = ()
+                if logs is not None:
+                    self._logs = parse_log_rows(logs)
+                    self._new_logs = tuple(self._tracker.update(self._logs))
+                jobs = self._form_jobs()
+                take = min(self._form_budget, len(jobs))
+                for offset in range(take):
+                    endpoint, device_id = jobs[(self._cursor + offset) % len(jobs)]
+                    body = await run(
+                        self._client.post_json(endpoint, {"id": device_id})
+                    )
+                    if body is not None:
+                        self._forms[endpoint, device_id] = parse_edit_form(body)
+                if jobs:
+                    self._cursor = (self._cursor + take) % len(jobs)
+            finally:
+                # An overload aborts the cycle, but what was already read still counts.
+                self._rebuild()
             if errors and len(errors) == total:
                 raise errors[-1]
 

@@ -21,6 +21,9 @@ def _overlay(base: Device, later: Device) -> Device:
             continue
         if (value := getattr(later, name)) is not None:
             changes[name] = value
+    # A PSS row only has a status token; status_ex from the sensor list is authoritative.
+    if "status_ex" in base.raw and "status_ex" not in later.raw:
+        changes.pop("is_on", None)
     if later.rssi is not None:
         changes["rssi"] = later.rssi
         changes["reachable"] = later.reachable
@@ -46,19 +49,34 @@ def merge_form(device: Device, form: Mapping[str, Any]) -> Device:
     return replace(device, raw={**device.raw, **extra})
 
 
+def _is_newer(entry: LogEntry, current: LogEntry) -> bool:
+    """Newest time wins; the first row wins ties; undated rows lose to dated ones.
+
+    ioBroker's "last row wins" comes from a typo (``logtime`` vs ``log_time``, L:1245),
+    and the panel lists newest rows first, so it showed the oldest row.
+    """
+    if entry.time is None:
+        return current.time is None
+    return current.time is None or entry.time > current.time
+
+
 def assign_logs(
     devices: Mapping[str, Device], entries: Sequence[LogEntry]
 ) -> dict[str, Device]:
-    """Set ``logmsg`` from the last log row of each device's area and zone."""
-    latest: dict[tuple[int, int], str] = {}
+    """Set ``logmsg`` from the newest log row of each device's area and zone."""
+    latest: dict[tuple[int, int], LogEntry] = {}
     for entry in entries:
-        if entry.area is not None and entry.zone is not None:
-            latest[entry.area, entry.zone] = entry.message
+        if entry.area is None or entry.zone is None:
+            continue
+        key = (entry.area, entry.zone)
+        current = latest.get(key)
+        if current is None or _is_newer(entry, current):
+            latest[key] = entry
     result = {}
     for device_id, device in devices.items():
-        message = latest.get((device.area, device.zone))
+        newest = latest.get((device.area, device.zone))
         result[device_id] = (
-            device if message is None else replace(device, logmsg=message)
+            device if newest is None else replace(device, logmsg=newest.message)
         )
     return result
 

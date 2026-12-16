@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -60,8 +60,14 @@ def make(device_id: str = "d1", **overrides: Any) -> Device:
     return Device(**(base | overrides))
 
 
-def entry(area: int | None, zone: int | None, message: str) -> LogEntry:
-    return LogEntry(time=T0, area=area, zone=zone, message=message, raw_text=message)
+def entry(
+    area: int | None,
+    zone: int | None,
+    message: str,
+    seconds: int | None = 0,
+) -> LogEntry:
+    time = None if seconds is None else T0 + timedelta(seconds=seconds)
+    return LogEntry(time=time, area=area, zone=zone, message=message, raw_text=message)
 
 
 class TestDeviceFieldDefault:
@@ -386,19 +392,109 @@ class TestMergeForm:
         assert dict(merged.raw) == {"thermo_offset": 5, "thermo_setpoint": 2100}
 
 
+class TestStatusExAuthorityInMerge:
+    """A token-only PSS is_on must not override one decided by senrows status_ex."""
+
+    @pytest.mark.parametrize(
+        ("status_ex", "pss_status", "expected"),
+        [
+            pytest.param("1", "{WEB_MSG_PSS_OFF}", True, id="status_ex-on-pss-off"),
+            pytest.param("0", "{WEB_MSG_PSS_ON}", False, id="status_ex-off-pss-on"),
+        ],
+    )
+    def test_senrows_status_ex_beats_pss_token(
+        self, status_ex: str, pss_status: str, expected: bool
+    ) -> None:
+        sen = [make("p1", is_on=expected, raw={"status_ex": status_ex})]
+        pss = [make("p1", is_on=not expected, raw={"status": pss_status})]
+        assert merge_device_lists(sen, pss)["p1"].is_on is expected
+
+    @pytest.mark.parametrize(
+        ("pss_status", "expected"),
+        [
+            pytest.param("{WEB_MSG_PSS_ON}", True, id="pss-on"),
+            pytest.param("{WEB_MSG_PSS_OFF}", False, id="pss-off"),
+        ],
+    )
+    def test_without_senrows_status_ex_the_later_value_still_wins(
+        self, pss_status: str, expected: bool
+    ) -> None:
+        sen = make(
+            "p1", type_raw=66, is_on=not expected, raw={"status": "{WEB_MSG_DIMMER_ON}"}
+        )
+        pss = make("p1", is_on=expected, raw={"status": pss_status})
+        assert merge_device_lists([sen], [pss])["p1"].is_on is expected
+
+    def test_later_status_ex_still_overrides(self) -> None:
+        sen = make("p1", is_on=True, raw={"status_ex": "1"})
+        later = make("p1", is_on=False, raw={"status_ex": "0"})
+        assert merge_device_lists([sen], [later])["p1"].is_on is False
+
+    def test_authority_applies_to_is_on_only(self) -> None:
+        sen = make("p1", power_w=1.0, is_on=True, raw={"status_ex": "1"})
+        pss = make("p1", power_w=9.0, is_on=False, raw={"status": "x"})
+        merged = merge_device_lists([sen], [pss])["p1"]
+        assert (merged.is_on, merged.power_w) == (True, 9.0)
+
+
 class TestAssignLogs:
     def test_sets_logmsg_by_area_and_zone(self) -> None:
         devices = {"a": make("a", area=1, zone=5), "b": make("b", area=2, zone=5)}
         result = assign_logs(devices, [entry(2, 5, "hello")])
         assert (result["a"].logmsg, result["b"].logmsg) == (None, "hello")
 
-    def test_last_entry_in_given_order_wins(self) -> None:
+    @pytest.mark.parametrize(
+        ("entries", "expected"),
+        [
+            pytest.param(
+                [entry(1, 5, "old", 0), entry(1, 5, "new", 10), entry(1, 5, "mid", 5)],
+                "new",
+                id="newest-time-wins-regardless-of-order",
+            ),
+            pytest.param(
+                [entry(1, 5, "new", 10), entry(1, 5, "mid", 5), entry(1, 5, "old", 0)],
+                "new",
+                id="newest-first-order",
+            ),
+            pytest.param(
+                [entry(1, 5, "first", 3), entry(1, 5, "second", 3)],
+                "first",
+                id="tie-first-in-received-order",
+            ),
+            pytest.param(
+                [entry(1, 5, "undated", None), entry(1, 5, "dated", 0)],
+                "dated",
+                id="undated-loses-to-dated-even-when-first",
+            ),
+            pytest.param(
+                [entry(1, 5, "dated", 0), entry(1, 5, "undated", None)],
+                "dated",
+                id="undated-loses-to-dated-when-last",
+            ),
+            pytest.param(
+                [
+                    entry(1, 5, "u1", None),
+                    entry(1, 5, "u2", None),
+                    entry(1, 5, "u3", None),
+                ],
+                "u3",
+                id="only-undated-last-in-order-wins",
+            ),
+        ],
+    )
+    def test_newest_row_per_area_and_zone_wins(
+        self, entries: list[LogEntry], expected: str
+    ) -> None:
         devices = {"a": make("a", area=1, zone=5)}
+        assert assign_logs(devices, entries)["a"].logmsg == expected
+
+    def test_newest_is_decided_per_area_and_zone(self) -> None:
+        devices = {"a": make("a", area=1, zone=5), "b": make("b", area=1, zone=6)}
         result = assign_logs(
             devices,
-            [entry(1, 5, "first"), entry(1, 5, "middle"), entry(1, 5, "last")],
+            [entry(1, 6, "b-new", 9), entry(1, 5, "a-old", 1), entry(1, 5, "a-new", 2)],
         )
-        assert result["a"].logmsg == "last"
+        assert (result["a"].logmsg, result["b"].logmsg) == ("a-new", "b-new")
 
     @pytest.mark.parametrize(
         "ignored",
@@ -443,7 +539,14 @@ class TestAssignLogs:
         entries = [e for e in _parse_logs(load(REAL, "logsGet")) if e.area is not None]
         assert entries
         result = assign_logs(devices, entries)
-        wanted = {(e.area, e.zone): e.message for e in entries}
+        wanted: dict[tuple[int | None, int | None], str] = {}
+        newest_first = sorted(
+            (e for e in entries if e.time is not None),
+            key=lambda e: e.time,  # type: ignore[arg-type,return-value]
+            reverse=True,
+        )
+        for e in newest_first:
+            wanted.setdefault((e.area, e.zone), e.message)
         got = {
             (d.area, d.zone): d.logmsg for d in result.values() if d.logmsg is not None
         }

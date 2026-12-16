@@ -162,6 +162,25 @@ not an identifier. Decision for Phase 3:
 ## D-20 — Keep the XT2 capture unchanged (accepted, 2026-12-16)
 The Phase 0 security review noted that shifted event times keep their gaps, and with the real `capture_date` and the commit time they let a reader place about four weeks of events in real time. The owner accepts this and keeps `XT2_0.0.3.5L/` as committed. Future captures use the same tool; the owner can trim them before committing.
 
+## D-21 — Newest log row per device, not ioBroker's last row (accepted, Phase 1)
+ioBroker's "last row in `logrows` order wins" is the result of a typo and shows the oldest of
+the rows, because the panel lists newest first. `assign_logs` picks the newest row per
+(area, zone); ties go to the first row received; undated rows lose against dated ones.
+`Device.id` uses `id || sid` like ioBroker.
+
+## D-22 — Capability views move to Phase 4 (accepted, Phase 1)
+PLAN Phase 1 slice 2 listed capability views (`SwitchState`, `MeterReading`, `ClimateState`,
+`CoverState`, `LightState`, `LockState`). Phase 1 ships the parsers (temperature, humidity,
+wind, thermostat, shutter, hue and so on) but no typed views: only the real capture has
+types 4, 11, 24, 48 and 93, and a view without a consumer would be guessed. Each view is
+built with its device-type slice in Phase 4, together with the entity that reads it.
+`Device.raw` carries every field until then.
+
+## D-23 — Overload aborts the slow cycle (accepted, Phase 1)
+A `LupusOverloadError` stops the slow cycle at once and propagates with `retry_after`
+(capped at 300 s), so the integration can back off instead of sending the rest of the
+cycle to a struggling panel. What the cycle already read is kept.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
