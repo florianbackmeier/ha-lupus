@@ -41,12 +41,11 @@ async def status_of(
     "endpoint",
     ["panelCondPost", "haExecutePost", "deviceSwitchDimmerPost", "nukiCmd"],
 )
-@pytest.mark.parametrize("method", ["GET", "POST"])
-async def test_write_endpoints_do_not_exist_and_answer_404(
-    panel: FakePanel, session: aiohttp.ClientSession, endpoint: str, method: str
+async def test_write_endpoints_are_post_only_and_get_answers_404(
+    panel: FakePanel, session: aiohttp.ClientSession, endpoint: str
 ) -> None:
     token = await get_token(session, panel)
-    status, _ = await status_of(session, panel, endpoint, token, method, {"mode": "1"})
+    status, _ = await status_of(session, panel, endpoint, token, "GET")
     assert status == 404
 
 

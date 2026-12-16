@@ -2,14 +2,24 @@
 
 import asyncio
 import logging
-from collections.abc import Mapping
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
+from . import commands
 from .client import LupusClient
-from .exceptions import LupusAuthenticationError, LupusError, LupusOverloadError
+from .commands import Command, LockAction, ShutterAction
+from .exceptions import (
+    LupusAuthenticationError,
+    LupusCommandError,
+    LupusError,
+    LupusOverloadError,
+)
 from .merge import LogTracker, assign_logs, merge_device_lists, merge_form
-from .models import Camera, Device, DeviceType, LogEntry, PanelStatus
+from .models import ArmMode, Camera, Device, DeviceType, LogEntry, PanelStatus
 from .parsers import (
     parse_cameras,
     parse_device_rows,
@@ -18,6 +28,7 @@ from .parsers import (
     parse_panel_status,
     parse_system_info,
 )
+from .pending import PendingEvent, PendingKey, PendingStates
 
 _LOGGER = logging.getLogger("lupus")
 
@@ -41,14 +52,65 @@ EXTRA_FORMS = {
 
 type _Job = tuple[str, str]  # (endpoint, device id)
 
+SWITCH_TYPES = frozenset(DeviceType(n) for n in (24, 48, 53, 66, 74))
+LEVEL_TYPES = frozenset(DeviceType(n) for n in (66, 74, 76))
+_FALSE_RESULTS = (0, "0", False)
+
+
+class SmsProvider(StrEnum):
+    """Where an SMS leaves from."""
+
+    SIM = "sim"
+    GATEWAY = "gateway"
+
+
+@dataclass(eq=False)
+class _Slot:
+    """Debounced writes of one (device, attribute) waiting for a quiet period."""
+
+    command: Command
+    token: object
+    handle: asyncio.TimerHandle
+    future: asyncio.Future[None] = field(
+        default_factory=lambda: asyncio.get_running_loop().create_future()
+    )
+
+
+def _result(body: Any) -> Any:
+    return body.get("result") if isinstance(body, Mapping) else None
+
 
 class LupusPanel:
     """Polls a panel in a fast and a slow cycle and exposes the merged state."""
 
-    def __init__(self, client: LupusClient, *, form_budget: int = 5) -> None:
-        """Wrap ``client``; ``form_budget`` is the device forms read per slow cycle."""
+    def __init__(
+        self,
+        client: LupusClient,
+        *,
+        form_budget: int = 5,
+        hold_window: float = 10.0,
+        debounce: float = 0.5,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        lock_retries: int = 10,
+        lock_retry_delay: float = 1.0,
+    ) -> None:
+        """Wrap ``client``.
+
+        ``form_budget`` is the device forms read per slow cycle. ``hold_window`` is how
+        long a requested state stays effective without confirmation, ``debounce`` the
+        quiet time that collapses bursts of level, colour and setpoint writes.
+        ``clock`` and ``sleep`` can be replaced in tests.
+        """
         self._client = client
         self._form_budget = form_budget
+        self._debounce = debounce
+        self._sleep = sleep
+        self._lock_retries = lock_retries
+        self._lock_retry_delay = lock_retry_delay
+        self._pending_states = PendingStates(hold_window=hold_window, clock=clock)
+        self._slots: dict[PendingKey, _Slot] = {}
+        self._flushes: set[asyncio.Task[None]] = set()
         self._status: PanelStatus | None = None
         self._sensors: list[Device] = []
         self._pss: list[Device] = []
@@ -126,6 +188,8 @@ class LupusPanel:
             self._status = status
             self._sensors, self._pss = sensors, pss
             self._rebuild()
+            self._pending_states.confirm()
+            self._pending_states.expire()
 
     async def async_update_slow(self) -> None:
         """One slow cycle: UPIC list, cameras, logs and a budgeted slice of forms."""
@@ -202,3 +266,263 @@ class LupusPanel:
         for (_, device_id), form in self._forms.items():
             merged[device_id] = merge_form(merged[device_id], form)
         self._devices = MappingProxyType(assign_logs(merged, self._logs))
+
+    @property
+    def pending(self) -> Mapping[PendingKey, Any]:
+        """Requested values that the panel has not confirmed yet."""
+        return self._pending_states.snapshot()
+
+    def effective(self, key: PendingKey, panel_value: Any) -> Any:
+        """The requested value while it is pending, else the panel's."""
+        return self._pending_states.get(key, panel_value)
+
+    def effective_mode(self, area: int) -> ArmMode | None:
+        """The arm mode of ``area`` including a pending request."""
+        status = self._status
+        panel_mode = None if status is None else status.areas[area - 1].mode
+        mode: ArmMode | None = self._pending_states.get(
+            (f"area:{area}", "mode"), panel_mode
+        )
+        return mode
+
+    def effective_is_on(self, device_id: str) -> bool | None:
+        """Whether a device is on, including a pending request."""
+        device = self._devices.get(device_id)
+        is_on: bool | None = self._pending_states.get(
+            (device_id, "is_on"), None if device is None else device.is_on
+        )
+        return is_on
+
+    def add_listener(
+        self, callback: Callable[[PendingEvent], None]
+    ) -> Callable[[], None]:
+        """Call ``callback`` on pending, confirmed and reverted states."""
+        return self._pending_states.add_listener(callback)
+
+    def expire_pending(self) -> None:
+        """End the hold window of every entry that is due."""
+        self._pending_states.expire()
+
+    def _device(self, device_id: str, types: frozenset[DeviceType] | None) -> Device:
+        device = self._devices.get(device_id)
+        if device is None:
+            raise LupusCommandError("Unknown device")
+        if types is not None and device.type not in types:
+            raise LupusCommandError("This device does not support the command")
+        return device
+
+    async def _post(self, command: Command) -> Any:
+        body = await self._client.post_json(command.endpoint, command.form)
+        if _result(body) in _FALSE_RESULTS:
+            raise LupusCommandError("The panel rejected the command")
+        return body
+
+    async def _immediate(
+        self,
+        command: Command,
+        key: PendingKey | None = None,
+        requested: Any = None,
+        observe: Callable[[], Any] | None = None,
+    ) -> None:
+        await self._post(command)
+        if key is not None:
+            self._pending_states.set(key, requested, observe)
+
+    def _mode_observer(self, area: int) -> Callable[[], Any]:
+        def observe() -> Any:
+            return None if self._status is None else self._status.areas[area - 1].mode
+
+        return observe
+
+    def _is_on_observer(self, device_id: str) -> Callable[[], Any]:
+        def observe() -> Any:
+            device = self._devices.get(device_id)
+            return None if device is None else device.is_on
+
+        return observe
+
+    async def async_set_mode(self, area: int, mode: ArmMode) -> None:
+        """Arm or disarm an area."""
+        command = commands.set_mode(area, mode)
+        await self._immediate(
+            command, (f"area:{area}", "mode"), mode, self._mode_observer(area)
+        )
+
+    async def async_switch(
+        self, device_id: str, on: bool, auto_off_seconds: int | None = None
+    ) -> None:
+        """Switch a power switch, dimmer or Hue light on or off."""
+        device = self._device(device_id, SWITCH_TYPES)
+        command = commands.switch(device.area, device.zone, on, auto_off_seconds)
+        await self._immediate(
+            command, (device_id, "is_on"), on, self._is_on_observer(device_id)
+        )
+
+    async def async_cover(self, device_id: str, action: ShutterAction) -> None:
+        """Move a shutter."""
+        device = self._device(device_id, frozenset({DeviceType.SHUTTER}))
+        await self._immediate(commands.shutter(device.area, device.zone, action))
+
+    async def async_set_shutter_times(
+        self, device_id: str, on_seconds: float, off_seconds: float, turn_time: int
+    ) -> None:
+        """Set the shutter run times."""
+        self._device(device_id, frozenset({DeviceType.SHUTTER}))
+        await self._immediate(
+            commands.set_shutter_times(device_id, on_seconds, off_seconds, turn_time)
+        )
+
+    async def async_set_level(self, device_id: str, level: int) -> None:
+        """Set a dimmer or shutter level in percent (debounced)."""
+        self._device(device_id, LEVEL_TYPES)
+        await self._debounced(
+            (device_id, "level"), commands.set_level(device_id, level), level
+        )
+
+    async def async_set_hue_color(
+        self,
+        device_id: str,
+        hue_degrees: int,
+        saturation_percent: int,
+        auto_off_seconds: int | None = None,
+    ) -> None:
+        """Set a Hue colour (debounced)."""
+        device = self._device(device_id, frozenset({DeviceType.HUE}))
+        command = commands.hue_color(
+            device.area, device.zone, hue_degrees, saturation_percent, auto_off_seconds
+        )
+        await self._debounced(
+            (device_id, "color"), command, (hue_degrees, saturation_percent)
+        )
+
+    async def async_set_color_temp(
+        self, device_id: str, kelvin: int, auto_off_seconds: int | None = None
+    ) -> None:
+        """Set a Hue colour temperature (debounced)."""
+        device = self._device(device_id, frozenset({DeviceType.HUE}))
+        command = commands.color_temp(
+            device.area, device.zone, kelvin, auto_off_seconds
+        )
+        await self._debounced((device_id, "color_temp"), command, kelvin)
+
+    async def async_thermostat_setpoint(self, device_id: str, celsius: float) -> None:
+        """Set the thermostat target temperature (debounced)."""
+        self._device(device_id, frozenset({DeviceType.THERMOSTAT}))
+        command = commands.thermostat_setpoint(device_id, celsius)
+        await self._debounced((device_id, "setpoint"), command, celsius)
+
+    async def async_thermostat_mode(self, device_id: str, on: bool) -> None:
+        """Switch the thermostat on or off."""
+        self._device(device_id, frozenset({DeviceType.THERMOSTAT}))
+        await self._immediate(
+            commands.thermostat_mode(device_id, on), (device_id, "thermostat_on"), on
+        )
+
+    async def async_thermostat_schedule(self, device_id: str, auto: bool) -> None:
+        """Select schedule or manual operation."""
+        self._device(device_id, frozenset({DeviceType.THERMOSTAT}))
+        await self._immediate(
+            commands.thermostat_schedule(device_id, auto),
+            (device_id, "thermostat_auto"),
+            auto,
+        )
+
+    async def async_thermostat_offset(self, device_id: str, celsius: float) -> None:
+        """Set the thermostat temperature offset."""
+        self._device(device_id, frozenset({DeviceType.THERMOSTAT}))
+        await self._immediate(commands.thermostat_offset(device_id, celsius))
+
+    async def async_set_meter_factor(self, device_id: str, factor: int) -> None:
+        """Set the impulses per kWh of an electric meter."""
+        self._device(device_id, frozenset({DeviceType.ELECTRIC_METER}))
+        await self._immediate(commands.set_meter_factor(device_id, factor))
+
+    async def async_ir_command(self, device_id: str, mode: int) -> None:
+        """Send a learned IR mode."""
+        self._device(device_id, frozenset({DeviceType.IR_CONTROLLER}))
+        await self._immediate(commands.ir_command(device_id, mode))
+
+    async def async_ir_led_query(self, device_id: str) -> None:
+        """Ask an IR controller for its LED state."""
+        self._device(device_id, frozenset({DeviceType.IR_CONTROLLER}))
+        await self._immediate(commands.ir_led_query(device_id))
+
+    async def async_lock(self, device_id: str, action: LockAction) -> None:
+        """Unlock, lock or open a Nuki; the panel needs retries (API reference §6)."""
+        self._device(device_id, frozenset({DeviceType.NUKI}))
+        command = commands.lock(device_id, action)
+        for attempt in range(self._lock_retries):
+            body = await self._client.post_json(command.endpoint, command.form)
+            if _result(body) in (1, "1"):
+                self._pending_states.set((device_id, "lock"), action)
+                return
+            if attempt + 1 < self._lock_retries:
+                await self._sleep(self._lock_retry_delay)
+        raise LupusCommandError("The lock did not accept the command")
+
+    async def async_set_device_config(
+        self, device_id: str, changes: Mapping[str, Any]
+    ) -> None:
+        """Change device settings: read the current form, merge, post it back."""
+        self._device(device_id, None)
+        body = await self._client.post_json(EDIT_FORM, {"id": device_id})
+        ssform = parse_edit_form(body)
+        if not ssform:
+            raise LupusCommandError("The panel returned no settings for the device")
+        command = commands.build_device_edit_form(ssform, changes)
+        await self._post(command)
+        self._forms[EDIT_FORM, device_id] = dict(command.form)
+        self._rebuild()
+
+    async def async_send_sms(
+        self, provider: SmsProvider, number: str, text: str
+    ) -> None:
+        """Send an SMS through the panel's SIM or its gateway."""
+        if provider is SmsProvider.SIM:
+            command = commands.send_sms(number, text)
+        else:
+            command = commands.send_sms_gateway(number, text)
+        await self._post(command)
+
+    async def _debounced(
+        self, key: PendingKey, command: Command, requested: Any
+    ) -> None:
+        """Set the pending state now; send the last command after a quiet period."""
+        token = self._pending_states.set(key, requested)
+        if self._debounce <= 0:
+            await self._send_debounced(key, command, token)
+            return
+        loop = asyncio.get_running_loop()
+        slot = self._slots.get(key)
+        if slot is None:
+            slot = _Slot(command, token, loop.call_later(self._debounce, lambda: None))
+            self._slots[key] = slot
+        slot.handle.cancel()
+        slot.command, slot.token = command, token
+        slot.handle = loop.call_later(self._debounce, self._start_flush, key)
+        await asyncio.shield(slot.future)
+
+    def _start_flush(self, key: PendingKey) -> None:
+        task = asyncio.get_running_loop().create_task(self._flush(key))
+        self._flushes.add(task)
+        task.add_done_callback(self._flushes.discard)
+
+    async def _flush(self, key: PendingKey) -> None:
+        slot = self._slots.pop(key)
+        try:
+            await self._send_debounced(key, slot.command, slot.token)
+        except BaseException as err:
+            slot.future.set_exception(err)
+            if not isinstance(err, Exception):
+                raise
+        else:
+            slot.future.set_result(None)
+
+    async def _send_debounced(
+        self, key: PendingKey, command: Command, token: object
+    ) -> None:
+        try:
+            await self._post(command)
+        except BaseException:
+            self._pending_states.revert(key, token)
+            raise
