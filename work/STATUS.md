@@ -57,4 +57,7 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 ## Phase 1 notes
 - ⚠ VERIFY: `parse_panel_status` maps an out-of-range arm mode (not 0..4) to DISARMED; confirm the panel never sends one.
 - ⚠ VERIFY: overload status of the real panel (client maps 429/503); colour temperature formula (linear, may be mireds).
-- Slices done: 1-6 (transport hardening, models, parsers, merge and log tracker, LupusPanel facade, FakePanel fault injection). Next: Phase 1 gate.
+- Slices done: 1-6 (transport hardening, models, parsers, merge and log tracker, LupusPanel facade, FakePanel fault injection). Gate run, PENDING OWNER (`work/gates/phase-1.md`).
+- ⚠ VERIFY (Phase 2): the client replays a request once after a 401 on a cached token; decide whether command POSTs may be replayed.
+- Phase 3: diagnostics must redact `Camera.url` and the `sysform` settings.
+- Capability views moved to Phase 4 (D-22).

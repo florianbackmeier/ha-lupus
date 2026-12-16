@@ -176,6 +176,10 @@ class TestFieldAliasesAndCoercion:
     def test_id_instead_of_sid(self) -> None:
         assert one([{"id": "p-1", "type": 24, "name": "N"}]).device_id == "p-1"
 
+    def test_id_wins_over_sid_when_both_are_present(self) -> None:
+        device = one([{"id": "from-id", "sid": "from-sid", "type": 4, "name": "N"}])
+        assert device.device_id == "from-id"
+
     def test_stype_and_sname_aliases(self) -> None:
         device = one([{"sid": "a", "stype": 4, "sname": "Alias"}])
         assert (device.type_raw, device.name) == (4, "Alias")

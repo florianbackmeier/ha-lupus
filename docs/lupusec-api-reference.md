@@ -120,8 +120,9 @@ On **every** device poll cycle, in parallel with the lists (L:1166-1222), ioBrok
 
 It also merges one `logsGet` row per device. The log row's `source` contains
 `{WEB_MSG_DEVICE_AREA_ZONE}\t<area>\t<zone>`, which maps to the device with that area and zone
-(L:1224-1270). Because of a typo (`logtime` vs `log_time`, L:1245) the **last row in
-`logrows` order** wins, whatever its time. `logmsg` comes from the row's `msg` field (L:648).
+(L:1224-1270). Because of a typo (`logtime` vs `log_time`, L:1245) ioBroker lets the **last row in
+`logrows` order** win, whatever its time. The panel lists newest rows first, so that is the
+oldest row. The library deliberately deviates (D-21): the newest row per device wins. `logmsg` comes from the row's `msg` field (L:648).
 
 **Merge precedence on key collisions (L:1192-1197):** device-list values win over
 ssform/thermo/shutter/meter form values, which win over log-row values.
@@ -250,7 +251,7 @@ These corrections and additions win over the ioBroker-derived text above.
   those forms also carry `f_arm` (meaning **⚠ VERIFY**).
 - `deviceListGet.senrows` contains **all** devices, including power switches, and uses key
   **`sid`**. `deviceListPSSGet.pssrows` repeats the power devices with key **`id`** and adds
-  `level` (`-1`), `consumer_id`, `always_off`. Merge key: `sid or id`.
+  `level` (`-1`), `consumer_id`, `always_off`. Merge key: `id || sid` (as ioBroker).
 - Row keys: `area`, `zone`, `type`, `type_f` (`{D_TYPE_n}`), `name`, `tag`, `cond`, `cond_ok`,
   `battery`, `battery_ok`, `tamper`, `tamper_ok`, `bypass`, `bypass_tamper`, `rssi`,
   `resp_mode` (list of 6 ints), `ammeter`, `ver` (device firmware, e.g. `SVGS5`),
