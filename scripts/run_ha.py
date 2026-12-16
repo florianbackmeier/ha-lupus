@@ -45,7 +45,7 @@ def wait_for_ha() -> None:
         try:
             call("/api/onboarding")
             return
-        except (urllib.error.URLError, ConnectionError, OSError):
+        except urllib.error.URLError, ConnectionError, OSError:
             time.sleep(1)
     raise SystemExit("Home Assistant did not start")
 
@@ -73,12 +73,17 @@ def main(panel_host: str, out: str) -> int:
         )
         token = tokens["access_token"]  # type: ignore[index]
         for step in ("core_config", "analytics", "integration"):
-            body: dict[str, object] = {"client_id": CLIENT_ID, "redirect_uri": CLIENT_ID}
+            body: dict[str, object] = {
+                "client_id": CLIENT_ID,
+                "redirect_uri": CLIENT_ID,
+            }
             if step != "integration":
                 body = {}
             call(f"/api/onboarding/{step}", body, token)
     else:
-        raise SystemExit("onboarding already done; remove work/ha-config/.storage first")
+        raise SystemExit(
+            "onboarding already done; remove work/ha-config/.storage first"
+        )
     flow = call(
         "/api/config/config_entries/flow",
         {"handler": "lupus", "show_advanced_options": False},
@@ -105,7 +110,10 @@ def main(panel_host: str, out: str) -> int:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         json.dumps(
-            [{k: s[k] for k in ("entity_id", "state", "attributes")} for s in lupus_states],
+            [
+                {k: s[k] for k in ("entity_id", "state", "attributes")}
+                for s in lupus_states
+            ],
             indent=2,
             sort_keys=True,
         )

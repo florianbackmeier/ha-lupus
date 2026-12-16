@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from lupus.testing import FakePanel
 from pytest_homeassistant.common import MockConfigEntry
 
 from lupus import (
@@ -14,6 +13,7 @@ from lupus import (
     LupusResponseError,
     LupusTimeoutError,
 )
+from lupus.testing import FakePanel
 
 from .conftest import DOMAIN, PASSWORD, USERNAME, WRONG_PASSWORD, entry_data
 from .test_harness import basic

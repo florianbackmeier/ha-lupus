@@ -7,7 +7,6 @@ import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from lupus.testing import FakePanel
 
 from lupus import (
     LupusAuthenticationError,
@@ -15,6 +14,7 @@ from lupus import (
     LupusResponseError,
     LupusTimeoutError,
 )
+from lupus.testing import FakePanel
 
 from .conftest import DOMAIN, WRONG_PASSWORD, entry_data
 
