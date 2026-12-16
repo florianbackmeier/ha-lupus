@@ -20,7 +20,13 @@ from lupus import (
 )
 
 if TYPE_CHECKING:
-    from conftest import ClientFactory, Handler, PanelStarter, ServerStarter
+    from conftest import (
+        ClientFactory,
+        Handler,
+        ManualClock,
+        PanelStarter,
+        ServerStarter,
+    )
 
     from lupus.testing import FakePanel
 
@@ -198,6 +204,37 @@ async def test_401_from_the_panel_is_an_authentication_error(
     host = await start_server({"panelCondGet": _body_handler(b"", 401)})
     with pytest.raises(LupusAuthenticationError):
         await make_client(host).get_json(PANEL_COND)
+
+
+@pytest.mark.parametrize(
+    ("accepted", "attempt"),
+    [
+        pytest.param(0, "first request", id="first"),
+        pytest.param(1, "renewal", id="renewal"),
+    ],
+)
+async def test_rejected_token_request_says_which_one(
+    start_server: ServerStarter,
+    make_client: ClientFactory,
+    clock: ManualClock,
+    accepted: int,
+    attempt: str,
+) -> None:
+    answers = [200] * accepted + [401]
+
+    async def token(_: web.Request) -> web.StreamResponse:
+        return web.json_response({"message": "tok"}, status=answers.pop(0))
+
+    host = await start_server({"tokenGet": token, "panelCondGet": _body_handler(b"{}")})
+    client = make_client(host, clock=clock, token_ttl=60.0)
+    for _ in range(accepted):
+        await client.get_json(PANEL_COND)
+        clock.now += 61.0
+    with pytest.raises(LupusAuthenticationError) as excinfo:
+        await client.get_json(PANEL_COND)
+    assert str(excinfo.value) == (
+        f"The panel rejected the credentials at /action/tokenGet ({attempt})"
+    )
 
 
 @pytest.mark.parametrize("status", [404, 500, 302])
