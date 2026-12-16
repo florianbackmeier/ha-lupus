@@ -1,0 +1,26 @@
+{
+  "forms" : {
+    "sysform" : {
+      "ac_t": 300,
+      "jam_t": 120,
+      "suspend_t": 5,
+      "kp_lock": 0,
+      "wrong_code_report": 0,
+      "ha_rule": 0,
+      "auto_logout": 1,
+      "reset_hh": 0,
+      "reset_mm": 0,
+      "reset_day": 0,
+      "user_set_mode": 0,
+      "expert_set_mode": 1,
+      "expert_pin_mode": 0,
+      "redirect_ssl": 1,
+      "auto_checkin_t": 720,
+      "auto_checkin_offset_t": 60,
+      "ex_00": 0, "ex_01": 0, "ex_02": 0,
+      "ircamera_resolution_t": 0,
+      "ircamera_gray_t": 0,
+      "eth_bypass": 1
+    }
+  }
+}

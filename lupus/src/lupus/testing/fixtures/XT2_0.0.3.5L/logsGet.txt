@@ -1,0 +1,13 @@
+{
+  "logrows": [
+{"log_time": "946728000", "area": "", "mode": "", "action": "{LOG_MSG_SYS_FAULT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_FAULT_DEV_LB}\t{LOG_MSG_DEV_AREA_ZONE}\t1\t20(Device 1)"},
+{"log_time": "946727999", "area": "1", "mode": "{AREA_MODE_0}", "action": "{LOG_MSG_DEVICE_LB}", "user": "", "source": "{WEB_MSG_DEVICE_AREA_ZONE}	1	20(Device 1)", "device_type": "{D_TYPE_93}", "msg": "{LOG_MSG_TRIGGER}"},
+{"log_time": "946726844", "area": "", "mode": "", "action": "{LOG_MSG_SYS_FAULT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_RESTORE}"},
+{"log_time": "946726820", "area": "", "mode": "", "action": "{LOG_MSG_SYS_FAULT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_GSM_NOT_READY}"},
+{"log_time": "946726819", "area": "", "mode": "", "action": "{LOG_MSG_SYS_FAULT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_GSM_NOT_READY}; {LOG_MSG_ZB_NOT_READY}"},
+{"log_time": "946726817", "area": "", "mode": "", "action": "{LOG_MSG_INIT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_READY}"},
+{"log_time": "946727270", "area": "", "mode": "", "action": "{LOG_MSG_UNINIT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_SUCCESS}"},
+{"log_time": "946727265", "area": "", "mode": "", "action": "{LOG_MSG_REQ_REBOOT}", "user": "", "source": "{LOG_MSG_ALARM}", "device_type": "", "msg": "{LOG_MSG_WEB}"},
+{"log_time": "946723741", "area": "1", "mode": "{AREA_MODE_0}", "action": "{LOG_MSG_DEVICE_SWITCH_OFF}", "user": "", "source": "{WEB_MSG_DEVICE_AREA_ZONE}	1	30(Device 22)", "device_type": "{D_TYPE_48}", "msg": "{LOG_MSG_WEB}"},
+{"log_time": "946723431", "area": "1", "mode": "{AREA_MODE_0}", "action": "{LOG_MSG_DEVICE_SWITCH_ON}", "user": "", "source": "{WEB_MSG_DEVICE_AREA_ZONE}	1	30(Device 22)", "device_type": "{D_TYPE_48}", "msg": "{LOG_MSG_WEB}"}]
+}

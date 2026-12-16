@@ -1,0 +1,23 @@
+{
+  "logrows": [
+{"uid": 7900, "time": "946727999", "area": "1", "zone": "20", "sid": "dev-1", "name": "Device 1", "type_f": "{D_TYPE_93}", "type": "2", "user": "", "event": "{ALARM_HISTORY_108}	1", "mark_read": 0 },
+{"uid": 7899, "time": "946726828", "area": "", "zone": "", "sid": "", "name": "", "type_f": "", "type": "2", "user": "", "event": "{ALARM_HISTORY_116}", "mark_read": 0 },
+{"uid": 7898, "time": "946726819", "area": "", "zone": "", "sid": "", "name": "", "type_f": "", "type": "3", "user": "", "event": "{ALARM_HISTORY_106}", "mark_read": 0 },
+{"uid": 7897, "time": "946726817", "area": "", "zone": "", "sid": "", "name": "", "type_f": "", "type": "2", "user": "", "event": "{ALARM_HISTORY_150}", "mark_read": 0 },
+{"uid": 7896, "time": "945825152", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 0 },
+{"uid": 7895, "time": "945812853", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 0 },
+{"uid": 7894, "time": "945738953", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 0 },
+{"uid": 7893, "time": "945724899", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 0 },
+{"uid": 7892, "time": "945303548", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 0 },
+{"uid": 7891, "time": "945283389", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 0 },
+{"uid": 7890, "time": "944865910", "area": "1", "zone": "10", "sid": "dev-8", "name": "Device 8", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 0 },
+{"uid": 7889, "time": "944858719", "area": "1", "zone": "10", "sid": "dev-8", "name": "Device 8", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 0 },
+{"uid": 7888, "time": "944789010", "area": "1", "zone": "10", "sid": "dev-8", "name": "Device 8", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 0 },
+{"uid": 7887, "time": "944757889", "area": "1", "zone": "10", "sid": "dev-8", "name": "Device 8", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 0 },
+{"uid": 7886, "time": "944621419", "area": "", "zone": "", "sid": "", "name": "", "type_f": "", "type": "2", "user": "", "event": "{ALARM_HISTORY_116}", "mark_read": 1 },
+{"uid": 7885, "time": "944621409", "area": "", "zone": "", "sid": "", "name": "", "type_f": "", "type": "3", "user": "", "event": "{ALARM_HISTORY_106}", "mark_read": 1 },
+{"uid": 7884, "time": "944479269", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 1 },
+{"uid": 7883, "time": "944471586", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "3", "user": "", "event": "{ALARM_HISTORY_109}	1", "mark_read": 1 },
+{"uid": 7882, "time": "944436425", "area": "1", "zone": "18", "sid": "dev-3", "name": "Device 3", "type_f": "{D_TYPE_4}", "type": "1", "user": "", "event": "{ALARM_HISTORY_4}	1", "mark_read": 1 },
+{"uid": 7881, "time": "944263276", "area": "1", "zone": "1", "sid": "dev-9", "name": "Device 9", "type_f": "{D_TYPE_11}", "type": "2", "user": "", "event": "{ALARM_HISTORY_119}	1", "mark_read": 1 }]
+}
