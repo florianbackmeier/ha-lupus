@@ -12,6 +12,10 @@ dev = [
     "ruff>=0.14",
     "mypy>=1.18",
     "pytest-cov>=6",
+    # Home Assistant's camera component imports the stream component, which needs them.
+    "numpy==2.3.2",
+    "av==19.0.2",
+    "PyTurboJPEG==1.8.3",
 ]
 
 [tool.uv]
