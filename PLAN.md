@@ -241,14 +241,14 @@ Slices:
    - the integration only forwards this to `async_update_listeners()`.
 4. **Write debounce** (500 ms, per device) for level, colour, colour temperature and setpoint.
 5. **Stateful FakePanel** (`apply_delay`, request log); capture `--allow-write`; live tests (read-only by default).
-6. README, CHANGELOG. 🧑 Release **`0.1.0a1`** (TestPyPI, then PyPI). The API stays 0.x
+6. README, CHANGELOG. The release of **`0.1.0a1`** (TestPyPI, then PyPI) moves to Phase 6 (D-26). The API stays 0.x
    (breaking changes allowed) until 1.0.0 in Phase 6.
 
 **Exit criteria:**
 - every row of API reference §6 has a test asserting the exact request;
 - pending-state tests use time control;
 - `scripts/mutation.sh` ≥ 90 % killed on parsers and commands;
-- `0.1.0a1` installs from PyPI.
+- `0.1.0a1` installs from PyPI: deferred to Phase 6 (D-26).
 
 ---
 
