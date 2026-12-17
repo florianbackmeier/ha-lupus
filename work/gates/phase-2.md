@@ -12,7 +12,6 @@ Date: 2026-12-16. Clean clone `/tmp/gate-phase-2b-*` at commit 8c4d19a.
 | Opus parity review, findings verified and fixed | pass, minor items listed in STATUS.md |
 | CI on 8c4d19a | library, integration, HA matrix, hassfest green; `hacs` fails only because the repo is private |
 | Hardware tests | none (D-18); all write requests are ⚠ VERIFY |
-| `0.1.0a1` installs from PyPI | **open, owner action** |
+| `0.1.0a1` installs from PyPI | deferred to Phase 6 by the owner (D-26) |
 
-**Verdict: PENDING OWNER.** Owner: release `0.1.0a1` (TestPyPI, then PyPI), make the repo
-public, protect tags, create the `release` and `pypi` environments.
+**Verdict: PENDING OWNER** (sign-off only). No release, no public repo and no PyPI before Phase 6 (D-26).

@@ -205,6 +205,16 @@ From the Phase 2 security review:
 - The integration must register the SMS action admin-only with a cooldown and an hourly cap, and
   must never retry a failed SMS or log its number or text.
 
+## D-26 — No release and no public repo before Phase 6 (accepted by the owner, 2026-12-17)
+Nothing is released or published until everything is finished and manually tested (Phase 6):
+no `0.1.0a1`, no PyPI or TestPyPI upload, and the repo stays private. Consequences:
+- Phase 2's exit criterion "`0.1.0a1` installs from PyPI" and Phase 2's 🧑 release step move to Phase 6.
+- Until then `manifest.json` pins the planned version (`lupus==0.1.0a1`) but the integration is
+  tested against the workspace library. The CI job that installs the pinned PyPI version, and the
+  `hacs` job, are expected to fail or skip until the release; they are not gate blockers before Phase 6.
+- Installing on a real HA before Phase 6 needs the library from the repo, not from PyPI.
+- Owner actions "make the repo public, protect tags, create `release`/`pypi` environments" move to Phase 6.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0
