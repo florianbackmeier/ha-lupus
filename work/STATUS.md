@@ -2,7 +2,7 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 2 — slices 1-6 done, gate run, PENDING OWNER (`work/gates/phase-2.md`); **pending owner** (sign-off only; release deferred, D-26).
+**Current phase:** 3 — slices 1-8 done (integration core, Bronze/Silver `done` in `quality_scale.yaml`); gate not yet run. Phase 2 signed off by the owner ("Start Phase 3").
 **Last gate:** Phase 1 signed off by the owner.
 
 ## Done in Phase 0
@@ -70,3 +70,11 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Integration (Phase 3) must: call `async_shutdown()` on unload; register SMS admin-only with cooldown and hourly cap; never retry SMS or log number/text.
 - Release, public repo, tag protection and the `release`/`pypi` environments wait until Phase 6 (D-26). The pinned-PyPI CI job and `hacs` fail until then; that is expected.
 - Gate review leftovers (not changed): ioBroker caps `pd` (auto-off) at 180 min, the library allows 24 h; Hue builders accept an auto-off value ioBroker never sends; setpoint range 5..30 °C vs ioBroker -30..30 (⚠ VERIFY); `turn_time` unit is `ms` in ioBroker (datapoints.ts:1349); config field order differs from ioBroker (⚠ VERIFY); validation raises plain `ValueError`/`TypeError`, Phase 3 maps them to translated errors.
+
+## Phase 3 open ⚠ VERIFY
+- `via_device_id` on HA 2026.11 (CI matrix; `via_device` is deprecated in 2026.12).
+- Area 2 entity is added only when "in use" (device in area 2, non-disarmed, or `alarm_ex == 2`).
+- Event-type token map for the log event entity.
+- Type 81 (smart switch) has no `alarm` binary sensor yet (Phase 4).
+- `reachable` feeding panel availability.
+- Docs rules (README) and `dependency-transparency` stay `todo` until Phases 5/6.
