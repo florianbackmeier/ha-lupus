@@ -2,6 +2,7 @@
 
 import importlib.resources
 import json
+import struct
 from typing import Any
 
 import pytest
@@ -18,6 +19,10 @@ BRAND_FILES = [
     "icon@2x.png",
     "dark_icon.png",
     "dark_icon@2x.png",
+    "logo.png",
+    "logo@2x.png",
+    "dark_logo.png",
+    "dark_logo@2x.png",
 ]
 MANIFEST_KEYS = [
     "domain",
@@ -118,10 +123,37 @@ def test_brand_images_are_png(name: str) -> None:
     assert len(data) > len(PNG_SIGNATURE)
 
 
+@pytest.mark.parametrize(
+    ("name", "size"),
+    [
+        pytest.param("icon.png", (256, 256), id="icon"),
+        pytest.param("icon@2x.png", (512, 512), id="icon2x"),
+        pytest.param("dark_icon.png", (256, 256), id="dark_icon"),
+        pytest.param("dark_icon@2x.png", (512, 512), id="dark_icon2x"),
+    ],
+)
+def test_icons_are_square(name: str, size: tuple[int, int]) -> None:
+    data = (PACKAGE / "brand" / name).read_bytes()
+    # PNG IHDR: width and height are the first two big-endian words after the tag.
+    assert struct.unpack(">II", data[16:24]) == size
+
+
+@pytest.mark.parametrize("prefix", ["", "dark_"])
+def test_logo_2x_is_twice_the_size(prefix: str) -> None:
+    def dimensions(name: str) -> tuple[int, int]:
+        data = (PACKAGE / "brand" / f"{prefix}{name}").read_bytes()
+        return struct.unpack(">II", data[16:24])
+
+    width, height = dimensions("logo.png")
+    assert 128 <= height <= 256
+    assert dimensions("logo@2x.png") == (width * 2, height * 2)
+
+
 def test_manifest_keys() -> None:
     manifest = json.loads((PACKAGE / "manifest.json").read_text())
     assert set(MANIFEST_KEYS) <= set(manifest)
     assert manifest["iot_class"] == "local_polling"
+    assert manifest["name"] == "Lupus Electronics"
 
 
 @pytest.mark.parametrize("key", ["area_1", "area_2"])
