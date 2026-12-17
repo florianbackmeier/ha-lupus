@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -158,8 +159,13 @@ async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
-def test_platforms_empty_in_this_slice() -> None:
-    assert PLATFORMS == []
+def test_platforms() -> None:
+    assert set(PLATFORMS) == {
+        Platform.ALARM_CONTROL_PANEL,
+        Platform.BINARY_SENSOR,
+        Platform.EVENT,
+        Platform.SENSOR,
+    }
 
 
 async def test_runtime_data(

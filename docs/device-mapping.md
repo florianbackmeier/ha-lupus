@@ -59,8 +59,8 @@ L:435 (`alarm_ex == 1` for both areas).
 
 The options flow lets the user assign Home1/2/3 to any of `armed_home`, `armed_night`,
 `armed_vacation`, `armed_custom_bypass`, or hide it. Validation: no HA state may be used twice.
-While a write is unconfirmed, the entity keeps showing the previous state plus an attribute
-`pending_mode`. `arming` would wrongly suggest an exit delay. If the panel itself reports an
+While a write is unconfirmed, the entity shows the requested state (D-8) plus an attribute
+`pending_mode` with the requested HA state; it reverts after the hold window if the panel never confirms. `arming` would wrongly suggest an exit delay. If the panel itself reports an
 exit delay (⚠ VERIFY), map that to `arming`.
 The panel has no code check over this API, so an **optional HA-side code**
 (`code_format=NUMBER`) is stored in the options (D-7). Without a code, a repair issue
@@ -68,6 +68,7 @@ The panel has no code check over this API, so an **optional HA-side code**
 with HA access can disarm. Changing options reloads the entry.
 
 ### 1.2 Log events
+Event types (fixed set, ⚠ VERIFY the category tokens): `alarm`, `arm`, `disarm`, `tamper`, `contact`, `battery`, `power`, `other`; a message maps by token (`TRIGGER`/`ALARM` → `alarm`, `DISARM` → `disarm`, `ARM` → `arm`, `DC_OPEN`/`DC_CLOSE` → `contact`, …), anything else → `other`. The panel device is named "Lupus XT panel"; alarm unique ids are `<entry_id>_area_<n>_alarm`. Arming without a code is refused by Home Assistant core (`code_arm_required`) when a code is stored; a wrong code raises `invalid_code`.
 The library tracks the newest log row it has seen (timestamp + hash of the text). The first
 poll after setup only sets this baseline and fires nothing. Rows older than the baseline
 never fire. More than 10 new rows in one interval → debug log about the gap. Tests: a

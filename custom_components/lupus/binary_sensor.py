@@ -1,0 +1,241 @@
+"""Binary sensors: panel flags, common device flags and detectors."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from lupus.models import Device, DeviceType, PanelStatus
+
+from . import LupusConfigEntry
+from .coordinator import LupusFastCoordinator
+from .entity import LupusEntity
+
+PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class PanelFlag(BinarySensorEntityDescription):
+    """A flag of ``panelCondGet``."""
+
+    value: Callable[[PanelStatus], bool | None]
+
+
+def _low(flag: bool | None) -> bool | None:
+    return None if flag is None else not flag
+
+
+PANEL_FLAGS = (
+    PanelFlag(
+        key="door_contacts",
+        translation_key="door_contacts",
+        device_class=BinarySensorDeviceClass.OPENING,
+        value=lambda s: s.doors_open,
+    ),
+    PanelFlag(
+        key="backup_battery",
+        translation_key="backup_battery",
+        device_class=BinarySensorDeviceClass.BATTERY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda s: _low(s.battery_ok),
+    ),
+    PanelFlag(
+        key="mains_power",
+        translation_key="mains_power",
+        device_class=BinarySensorDeviceClass.POWER,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda s: s.ac_ok,
+    ),
+    PanelFlag(
+        key="tamper",
+        translation_key="tamper",
+        device_class=BinarySensorDeviceClass.TAMPER,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda s: _low(s.tamper_ok),
+    ),
+    PanelFlag(
+        key="radio_interference",
+        translation_key="radio_interference",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda s: _low(s.interference_ok),
+    ),
+    PanelFlag(
+        key="gsm_signal",
+        translation_key="gsm_signal",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value=lambda s: _low(s.gsm_ok),
+    ),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeviceFlag(BinarySensorEntityDescription):
+    """A flag every device row may carry."""
+
+    value: Callable[[Device], bool | None]
+
+
+DEVICE_FLAGS = (
+    DeviceFlag(
+        key="battery",
+        translation_key="battery",
+        device_class=BinarySensorDeviceClass.BATTERY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda d: _low(d.battery_ok),
+    ),
+    DeviceFlag(
+        key="tamper",
+        translation_key="tamper",
+        device_class=BinarySensorDeviceClass.TAMPER,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda d: _low(d.tamper_ok),
+    ),
+    DeviceFlag(
+        key="condition",
+        translation_key="condition",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value=lambda d: _low(d.cond_ok),
+    ),
+)
+FIELD_BY_FLAG = {"battery": "battery_ok", "tamper": "tamper_ok", "condition": "cond_ok"}
+
+DETECTOR_CLASSES: dict[DeviceType, BinarySensorDeviceClass] = {
+    DeviceType.DOOR_CONTACT: BinarySensorDeviceClass.DOOR,
+    DeviceType.WATER: BinarySensorDeviceClass.MOISTURE,
+    DeviceType.PANIC_BUTTON: BinarySensorDeviceClass.SAFETY,
+    DeviceType.MOTION: BinarySensorDeviceClass.MOTION,
+    DeviceType.SMOKE: BinarySensorDeviceClass.SMOKE,
+    DeviceType.GAS: BinarySensorDeviceClass.GAS,
+    DeviceType.CARBON_MONOXIDE: BinarySensorDeviceClass.CO,
+    DeviceType.HEAT: BinarySensorDeviceClass.HEAT,
+    DeviceType.SHOCK: BinarySensorDeviceClass.VIBRATION,
+}
+
+
+def _status_ex(device: Device) -> bool | None:
+    raw = device.raw.get("status_ex")
+    return None if raw is None else str(raw) not in ("0", "")
+
+
+def detector_on(device: Device) -> bool | None:
+    """Door contacts report their position; other detectors their alarm."""
+    if device.type is DeviceType.DOOR_CONTACT:
+        return _status_ex(device)
+    return device.alarm if device.alarm is not None else _status_ex(device)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: LupusConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add panel flags now and device entities as devices show up."""
+    coordinator = entry.runtime_data.fast
+    async_add_entities(PanelFlagSensor(coordinator, d) for d in PANEL_FLAGS)
+    known: set[tuple[str, str]] = set()
+
+    @callback
+    def add_devices() -> None:
+        new: list[BinarySensorEntity] = []
+        for device_id, device in coordinator.data.devices.items():
+            if (device_id, "detector") not in known and (
+                device.type in DETECTOR_CLASSES
+            ):
+                known.add((device_id, "detector"))
+                new.append(DetectorSensor(coordinator, device_id))
+                if device.type is DeviceType.DOOR_CONTACT:
+                    new.append(DoorAlarmSensor(coordinator, device_id))
+            for description in DEVICE_FLAGS:
+                field = FIELD_BY_FLAG[description.key]
+                if (
+                    (device_id, description.key) not in known
+                    and getattr(device, field) is not None
+                ):
+                    known.add((device_id, description.key))
+                    new.append(DeviceFlagSensor(coordinator, device_id, description))
+        async_add_entities(new)
+
+    add_devices()
+    entry.async_on_unload(coordinator.async_add_listener(add_devices))
+
+
+class PanelFlagSensor(LupusEntity, BinarySensorEntity):
+    """One flag of the panel status."""
+
+    entity_description: PanelFlag
+
+    def __init__(self, coordinator: LupusFastCoordinator, description: PanelFlag) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, None, description.key)
+        self.entity_description = description
+
+    @property
+    def is_on(self) -> bool | None:
+        """The flag value."""
+        status = self.coordinator.data.status
+        return None if status is None else self.entity_description.value(status)
+
+
+class DeviceFlagSensor(LupusEntity, BinarySensorEntity):
+    """Battery, tamper or condition flag of a device."""
+
+    entity_description: DeviceFlag
+
+    def __init__(
+        self,
+        coordinator: LupusFastCoordinator,
+        device_id: str,
+        description: DeviceFlag,
+    ) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, device_id, description.key)
+        self.entity_description = description
+
+    @property
+    def is_on(self) -> bool | None:
+        """The flag value."""
+        return self.entity_description.value(self.device)
+
+
+class DetectorSensor(LupusEntity, BinarySensorEntity):
+    """The main entity of a detector."""
+
+    _attr_name = None
+
+    def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
+        """Create the sensor; it takes the device name."""
+        super().__init__(coordinator, device_id, "detector")
+        device = coordinator.data.devices[device_id]
+        self._attr_device_class = DETECTOR_CLASSES[device.type]
+
+    @property
+    def is_on(self) -> bool | None:
+        """Open, wet, motion or alarm, depending on the type."""
+        return detector_on(self.device)
+
+
+class DoorAlarmSensor(LupusEntity, BinarySensorEntity):
+    """The alarm state of a door contact."""
+
+    _attr_translation_key = "alarm"
+    _attr_device_class = BinarySensorDeviceClass.SAFETY
+
+    def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, device_id, "alarm")
+
+    @property
+    def is_on(self) -> bool | None:
+        """True while the contact is in alarm."""
+        return self.device.alarm

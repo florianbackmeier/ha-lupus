@@ -91,6 +91,78 @@
     },
     "invalid_auth": {
       "message": "The panel rejected the credentials"
+    },
+    "command_failed": {
+      "message": "The panel did not accept the command"
+    },
+    "invalid_code": {
+      "message": "The alarm code is missing or wrong"
+    },
+    "mode_hidden": {
+      "message": "This alarm mode is hidden in the integration options"
+    }
+  },
+  "entity": {
+    "alarm_control_panel": {
+      "area_1": {
+        "name": "Area 1"
+      },
+      "area_2": {
+        "name": "Area 2"
+      }
+    },
+    "binary_sensor": {
+      "door_contacts": {
+        "name": "Door contacts"
+      },
+      "backup_battery": {
+        "name": "Backup battery"
+      },
+      "mains_power": {
+        "name": "Mains power"
+      },
+      "tamper": {
+        "name": "Tamper"
+      },
+      "radio_interference": {
+        "name": "Radio interference"
+      },
+      "gsm_signal": {
+        "name": "GSM signal"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "condition": {
+        "name": "Condition"
+      },
+      "alarm": {
+        "name": "Alarm"
+      }
+    },
+    "sensor": {
+      "signal_strength": {
+        "name": "Signal strength"
+      }
+    },
+    "event": {
+      "panel_log": {
+        "name": "Panel log",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "arm": "Armed",
+              "disarm": "Disarmed",
+              "tamper": "Tamper",
+              "contact": "Contact",
+              "battery": "Battery",
+              "power": "Power",
+              "other": "Other"
+            }
+          }
+        }
+      }
     }
   }
 }

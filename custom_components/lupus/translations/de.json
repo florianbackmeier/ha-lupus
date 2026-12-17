@@ -91,6 +91,78 @@
     },
     "invalid_auth": {
       "message": "Die Zentrale hat die Zugangsdaten abgelehnt"
+    },
+    "command_failed": {
+      "message": "Die Zentrale hat den Befehl nicht angenommen"
+    },
+    "invalid_code": {
+      "message": "Der Alarmcode fehlt oder ist falsch"
+    },
+    "mode_hidden": {
+      "message": "Dieser Alarmmodus ist in den Optionen der Integration ausgeblendet"
+    }
+  },
+  "entity": {
+    "alarm_control_panel": {
+      "area_1": {
+        "name": "Bereich 1"
+      },
+      "area_2": {
+        "name": "Bereich 2"
+      }
+    },
+    "binary_sensor": {
+      "door_contacts": {
+        "name": "Türkontakte"
+      },
+      "backup_battery": {
+        "name": "Backup-Batterie"
+      },
+      "mains_power": {
+        "name": "Netzspannung"
+      },
+      "tamper": {
+        "name": "Sabotage"
+      },
+      "radio_interference": {
+        "name": "Funkstörung"
+      },
+      "gsm_signal": {
+        "name": "GSM-Signal"
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "condition": {
+        "name": "Zustand"
+      },
+      "alarm": {
+        "name": "Alarm"
+      }
+    },
+    "sensor": {
+      "signal_strength": {
+        "name": "Signalstärke"
+      }
+    },
+    "event": {
+      "panel_log": {
+        "name": "Zentralen-Protokoll",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "arm": "Scharf",
+              "disarm": "Unscharf",
+              "tamper": "Sabotage",
+              "contact": "Kontakt",
+              "battery": "Batterie",
+              "power": "Strom",
+              "other": "Sonstiges"
+            }
+          }
+        }
+      }
     }
   }
 }
