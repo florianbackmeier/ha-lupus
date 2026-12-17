@@ -174,6 +174,45 @@
     "sensor": {
       "signal_strength": {
         "name": "Signal strength"
+      },
+      "raw_status": {
+        "name": "Raw status"
+      },
+      "alarm_reason": {
+        "name": "Alarm reason"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "light_level": {
+        "name": "Light level"
+      },
+      "wind_direction": {
+        "name": "Wind direction"
+      },
+      "wind_speed": {
+        "name": "Wind speed"
+      },
+      "wind_gust": {
+        "name": "Wind gust"
+      },
+      "atmospheric_pressure": {
+        "name": "Air pressure"
+      },
+      "sound_pressure": {
+        "name": "Noise"
+      },
+      "carbon_dioxide": {
+        "name": "Carbon dioxide"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "energy": {
+        "name": "Energy"
       }
     },
     "event": {
@@ -193,6 +232,9 @@
             }
           }
         }
+      },
+      "activity": {
+        "name": "Activity"
       }
     }
   },
@@ -224,6 +266,10 @@
     "no_alarm_code": {
       "title": "Set an alarm code",
       "description": "Anyone with access to Home Assistant can arm and disarm the panel, because the panel does not check a code over its web interface. Set an alarm code in the options of the Lupus integration to protect the alarm panel."
+    },
+    "unsupported_device_type": {
+      "title": "Unsupported Lupus device type {type}",
+      "description": "The panel reports a device of type {type}, which this integration does not know yet. It only gets the common entities. Please open an issue on GitHub and attach the diagnostics of this entry."
     }
   }
 }

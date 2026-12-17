@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from lupus import LupusClient, LupusPanel
+from lupus.models import DeviceType
 
 from .code import CodeLock
 from .const import CONF_CODE, DOMAIN, MANUFACTURER
@@ -44,6 +45,7 @@ class LupusData:
     fast: LupusFastCoordinator
     slow: LupusSlowCoordinator
     code_lock: CodeLock = field(default_factory=CodeLock)
+    unsupported_types: set[int] = field(default_factory=set)
 
 
 type LupusConfigEntry = ConfigEntry[LupusData]
@@ -97,6 +99,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     entry.async_on_unload(slow.async_add_listener(lambda: None))
 
     _update_code_issue(hass, entry)
+    _update_unsupported_issues(hass, entry)
+    entry.async_on_unload(
+        fast.async_add_listener(lambda: _update_unsupported_issues(hass, entry))
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -121,6 +127,34 @@ def _update_code_issue(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
     )
 
 
+def _unsupported_id(entry: LupusConfigEntry, raw_type: int) -> str:
+    return f"unsupported_type_{entry.entry_id}_{raw_type}"
+
+
+def _update_unsupported_issues(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
+    """One repair issue per device type this integration does not know (device-mapping §7)."""
+    data = entry.runtime_data
+    present = {
+        device.type_raw
+        for device in data.fast.data.devices.values()
+        if device.type is DeviceType.UNKNOWN
+    }
+    for raw_type in present - data.unsupported_types:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _unsupported_id(entry, raw_type),
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="unsupported_device_type",
+            translation_placeholders={"type": str(raw_type)},
+        )
+    for raw_type in data.unsupported_types - present:
+        ir.async_delete_issue(hass, DOMAIN, _unsupported_id(entry, raw_type))
+    data.unsupported_types = present
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
     """Remove what the entry created outside its own registries."""
     ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
@@ -137,6 +171,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bo
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
+        for raw_type in entry.runtime_data.unsupported_types:
+            ir.async_delete_issue(hass, DOMAIN, _unsupported_id(entry, raw_type))
         await entry.runtime_data.panel.async_shutdown()
         await entry.runtime_data.client.logout()
     return unloaded

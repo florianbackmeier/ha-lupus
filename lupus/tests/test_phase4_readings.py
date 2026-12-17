@@ -227,9 +227,7 @@ class TestLastLog:
         assert result["b"].last_log.message == "x"
 
     def test_newest_wins_regardless_of_order(self) -> None:
-        result = assign_logs(
-            self.devices(), [entry("new", T1), entry("old", T0)]
-        )
+        result = assign_logs(self.devices(), [entry("new", T1), entry("old", T0)])
         assert result["a"].last_log is not None
         assert result["a"].last_log.message == "new"
 
@@ -244,7 +242,8 @@ class TestRealCapture:
     @pytest.fixture
     def rows(self) -> list[dict[str, Any]]:
         text = (FIXTURES_DIR / REAL / "deviceListGet.txt").read_text()
-        return json.loads(clean_json_text(text))["senrows"]
+        rows: list[dict[str, Any]] = json.loads(clean_json_text(text))["senrows"]
+        return rows
 
     def test_readings_empty_and_raw_status_verbatim(
         self, rows: list[dict[str, Any]]
