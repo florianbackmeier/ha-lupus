@@ -8,7 +8,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from write_helpers import FULL, REAL, Events, FakeSleep
+from write_helpers import FULL, REAL, Events, FakeSleep, load
 
 import lupus
 from lupus import LupusPanel
@@ -358,19 +358,120 @@ async def test_expiry_reverts_to_the_panel_value_and_fires_reverted(
 async def test_expiry_of_an_unobservable_key_reports_no_actual_value(
     build: Builder, clock: ManualClock
 ) -> None:
+    """``async_thermostat_mode`` is sent without an observer, so nothing can be read back.
+
+    Level, colour, colour-temperature and setpoint requests have observers (API
+    reference 7), so they no longer serve as the example of an unobservable key.
+    """
     _, panel = await build(fake_args=STALE)
     events = Events()
-    await panel.async_set_level("syn-08", 33)
+    await panel.async_thermostat_mode("syn-12", True)
     panel.add_listener(events)
     clock.now += 10
     panel.expire_pending()
     event = events.items[0]
     assert (events.kinds, event.key, event.requested, event.actual) == (
         ["REVERTED"],
-        ("syn-08", "level"),
-        33,
+        ("syn-12", "thermostat_on"),
+        True,
         None,
     )
+
+
+OBSERVED_CASES: list[Any] = [
+    pytest.param(
+        lambda p: p.async_set_level("syn-08", 40),
+        ("syn-08", "level"),
+        40,
+        id="level",
+    ),
+    pytest.param(
+        lambda p: p.async_set_hue_color("syn-09", 200, 30),
+        ("syn-09", "color"),
+        (200, 30),
+        id="color",
+    ),
+    pytest.param(
+        lambda p: p.async_set_color_temp("syn-09", 3500),
+        ("syn-09", "color_temp"),
+        3500,
+        id="color-temp",
+    ),
+    pytest.param(
+        lambda p: p.async_thermostat_setpoint("syn-12", 21.5),
+        ("syn-12", "setpoint"),
+        21.5,
+        id="setpoint",
+    ),
+]
+
+
+# (request, key, sid, row fields the panel reports afterwards); the values round-trip
+# through the parsers exactly (0 degrees / 100 % = raw 0 / 254, 2200 K = raw 500).
+CONFIRMING_CASES: list[Any] = [
+    pytest.param(
+        lambda p: p.async_set_level("syn-08", 40),
+        ("syn-08", "level"),
+        "syn-08",
+        {"level": 40},
+        id="level",
+    ),
+    pytest.param(
+        lambda p: p.async_set_hue_color("syn-09", 0, 100),
+        ("syn-09", "color"),
+        "syn-09",
+        {"hue": "0", "sat": "254"},
+        id="color",
+    ),
+    pytest.param(
+        lambda p: p.async_set_color_temp("syn-09", 2200),
+        ("syn-09", "color_temp"),
+        "syn-09",
+        {"ctemp": "500"},
+        id="color-temp",
+    ),
+    pytest.param(
+        lambda p: p.async_thermostat_setpoint("syn-12", 21.5),
+        ("syn-12", "setpoint"),
+        "syn-12",
+        {
+            "status": "{WEB_MSG_TRV_AUTO} {WEB_MSG_TRV_VALVE} 35 {WEB_MSG_TRV_SETPOINT} 21.5 {WEB_MSG_TS_DEGREE} 20.5"
+        },
+        id="setpoint",
+    ),
+]
+
+
+@pytest.mark.parametrize(("call", "key", "sid", "reported"), CONFIRMING_CASES)
+async def test_observed_request_is_confirmed_when_the_panel_reports_it(
+    build: Builder, call: Call, key: tuple[str, str], sid: str, reported: dict[str, Any]
+) -> None:
+    fake, panel = await build()
+    events = Events()
+    panel.add_listener(events)
+    await call(panel)
+    document = load(FULL, "deviceListGet")
+    for row in document["senrows"]:
+        if row["sid"] == sid:
+            row.update(reported)
+    fake.set_response("deviceListGet", document)
+    await panel.async_update_fast()
+    assert (dict(panel.pending), events.kinds) == ({}, ["PENDING", "CONFIRMED"])
+    assert events.items[-1].key == key
+
+
+@pytest.mark.parametrize(("call", "key", "requested"), OBSERVED_CASES)
+async def test_observed_request_stays_pending_while_the_panel_reports_another_value(
+    build: Builder, call: Call, key: tuple[str, str], requested: Any
+) -> None:
+    """STALE: the panel accepts the write but keeps reporting the old value."""
+    _, panel = await build(fake_args=STALE)
+    events = Events()
+    panel.add_listener(events)
+    await call(panel)
+    await panel.async_update_fast()
+    assert (set(panel.pending), events.kinds) == ({key}, ["PENDING"])
+    assert panel.pending[key] == requested
 
 
 async def test_expiry_only_removes_entries_that_are_old_enough(
