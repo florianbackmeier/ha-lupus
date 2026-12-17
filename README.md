@@ -1,4 +1,6 @@
-# Lupus XT for Home Assistant
+<p align="center"><img src="docs/assets/lupus-electronics.svg" alt="Lupus Electronics" width="320"></p>
+
+# Lupus Electronics for Home Assistant
 
 Control and monitor a Lupus Electronics XT alarm panel (XT1 Plus, XT2, XT2 Plus, XT3;
 XT4 best effort) from Home Assistant. The integration talks to the panel's own web
