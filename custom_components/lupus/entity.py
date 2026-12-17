@@ -31,10 +31,12 @@ def _text(value: object) -> str | None:
 
 
 def _panel_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
-    panel = dr.async_get(hass).async_get_device(
-        identifiers={panel_identifier(entry_id)}
-    )
-    return None if panel is None else panel.id
+    # Stable across HA versions: the registry's by-identifier lookups changed in 2026.
+    wanted = panel_identifier(entry_id)
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id):
+        if wanted in device.identifiers:
+            return device.id
+    return None
 
 
 def panel_device_info(entry_id: str) -> DeviceInfo:
