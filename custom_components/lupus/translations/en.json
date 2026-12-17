@@ -2,19 +2,21 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to your Lupus XT panel",
+        "title": "Connect to your Lupus Electronics panel",
         "description": "Enter the address and the credentials you use for the panel's web interface. A dedicated panel user for Home Assistant is recommended.",
         "data": {
           "host": "Host",
           "username": "Username",
           "password": "Password",
           "ssl": "Use HTTPS",
-          "verify_ssl": "Verify SSL certificate"
+          "verify_ssl": "Verify SSL certificate",
+          "model": "Panel model"
         },
         "data_description": {
           "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
-          "verify_ssl": "Check the panel's HTTPS certificate. With this off, the integration pins the certificate the panel shows the first time and accepts only that one afterwards; the fingerprint is shown when it changes."
+          "verify_ssl": "Check the panel's HTTPS certificate. With this off, the integration pins the certificate the panel shows the first time and accepts only that one afterwards; the fingerprint is shown when it changes.",
+          "model": "The model printed on the panel. The panel does not report it; it only names the device in Home Assistant."
         }
       },
       "reauth_confirm": {
@@ -32,13 +34,15 @@
           "username": "Username",
           "password": "Password",
           "ssl": "Use HTTPS",
-          "verify_ssl": "Verify SSL certificate"
+          "verify_ssl": "Verify SSL certificate",
+          "model": "Panel model"
         },
         "data_description": {
           "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
           "verify_ssl": "Check the panel's HTTPS certificate. With this off, the integration pins the certificate the panel shows the first time and accepts only that one afterwards; the fingerprint is shown when it changes.",
-          "password": "Leave empty to keep the current password."
+          "password": "Leave empty to keep the current password.",
+          "model": "The model printed on the panel. The panel does not report it; it only names the device in Home Assistant."
         }
       },
       "confirm_certificate": {
@@ -96,6 +100,15 @@
       "options": {
         "sim": "SIM card",
         "gateway": "SMS gateway"
+      }
+    },
+    "model": {
+      "options": {
+        "XT1 Plus": "XT1 Plus",
+        "XT2": "XT2",
+        "XT2 Plus": "XT2 Plus",
+        "XT3": "XT3",
+        "XT4": "XT4"
       }
     }
   },

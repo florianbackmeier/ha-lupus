@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from lupus import LupusError
 from lupus.models import Device
 
-from .const import DOMAIN, MANUFACTURER
+from .const import CONF_MODEL, DOMAIN, MANUFACTURER
 from .identifiers import (
     camera_identifier as camera_identifier,
     device_identifier as device_identifier,
@@ -40,15 +40,17 @@ def panel_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
     return None
 
 
-PANEL_NAME = "Lupus XT panel"
+def panel_device_info(entry_id: str, model: str | None) -> DeviceInfo:
+    """Device registry entry of the panel itself.
 
-
-def panel_device_info(entry_id: str) -> DeviceInfo:
-    """Device registry entry of the panel itself (D-19: no model or firmware)."""
+    The API reports no model (D-19), so ``model`` is what the user chose in the config
+    flow; entries from before that choice show the plain brand name.
+    """
     return DeviceInfo(
         identifiers={panel_identifier(entry_id)},
-        name=PANEL_NAME,
+        name=f"Lupus {model}" if model else MANUFACTURER,
         manufacturer=MANUFACTURER,
+        model=model,
     )
 
 
@@ -70,7 +72,9 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
         if key is not None:
             self._attr_unique_id = unique_id(entry_id, device_id or "panel", key)
         if device_id is None:
-            self._attr_device_info = panel_device_info(entry_id)
+            self._attr_device_info = panel_device_info(
+                entry_id, coordinator.config_entry.data.get(CONF_MODEL)
+            )
         else:
             device = coordinator.data.devices[device_id]
             self._attr_device_info = DeviceInfo(

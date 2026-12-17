@@ -1151,7 +1151,7 @@
     'state': 'unknown',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][event.lupus_xt_panel_panel_log-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][event.lupus_xt2_plus_panel_log-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -1176,7 +1176,7 @@
     'disabled_by': None,
     'domain': 'event',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'event.lupus_xt_panel_panel_log',
+    'entity_id': 'event.lupus_xt2_plus_panel_log',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -1199,7 +1199,7 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][event.lupus_xt_panel_panel_log-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][event.lupus_xt2_plus_panel_log-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
@@ -1213,10 +1213,10 @@
         'power',
         'other',
       ]),
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Panel log',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Panel log',
     }),
     'context': <ANY>,
-    'entity_id': 'event.lupus_xt_panel_panel_log',
+    'entity_id': 'event.lupus_xt2_plus_panel_log',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,

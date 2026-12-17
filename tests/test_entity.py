@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lupus.coordinator import (
@@ -15,6 +16,7 @@ from custom_components.lupus.coordinator import (
 from custom_components.lupus.entity import (
     LupusEntity,
     device_identifier,
+    panel_device_id,
     panel_identifier,
     unique_id,
 )
@@ -128,3 +130,35 @@ async def test_panel_availability_ignores_the_unverified_rssi_flag(
     assert first != "unavailable"
     assert state_of(hass, mock_config_entry, domain, key) != "unavailable"
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("model", "name", "device_model"),
+    [
+        pytest.param("XT2 Plus", "Lupus XT2 Plus", "XT2 Plus", id="model"),
+        pytest.param(None, "Lupus Electronics", None, id="entry_without_model"),
+    ],
+)
+async def test_panel_device_is_named_after_the_model(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    model: str | None,
+    name: str,
+    device_model: str | None,
+) -> None:
+    data = {k: v for k, v in mock_config_entry.data.items() if k != "model"}
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data=data | ({"model": model} if model else {})
+    )
+
+    await load(hass, mock_config_entry)
+
+    registry = dr.async_get(hass)
+    device_id = panel_device_id(hass, mock_config_entry.entry_id)
+    assert device_id is not None
+    device = registry.async_get(device_id)
+    assert isinstance(device, dr.DeviceEntry)
+    assert device.name == name
+    assert device.model == device_model
+    assert device.manufacturer == "Lupus Electronics"

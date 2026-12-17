@@ -47,10 +47,12 @@ from .const import (
     CONF_HOME1,
     CONF_HOME2,
     CONF_HOME3,
+    CONF_MODEL,
     DEFAULT_HOME_STATES,
     DOMAIN,
     HIDDEN,
     HOME_STATES,
+    PANEL_MODELS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +60,13 @@ _CODE = re.compile(r"[0-9]{4,8}", re.ASCII)
 
 CONF_REMOVE_CODE = "remove_code"
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_MODEL = SelectSelector(
+    SelectSelectorConfig(
+        options=list(PANEL_MODELS),
+        mode=SelectSelectorMode.DROPDOWN,
+        translation_key="model",
+    )
+)
 _HOST_PART = re.compile(r"[a-z0-9.\-_\[\]:]+")
 _SCHEME = re.compile(r"^https?://")
 
@@ -68,6 +77,7 @@ STEP_USER_SCHEMA = probatio.Schema(
         probatio.Required(CONF_PASSWORD): _PASSWORD,
         probatio.Required(CONF_SSL, default=True): bool,
         probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+        probatio.Required(CONF_MODEL, default="XT2"): _MODEL,
     }
 )
 # Reconfigure never sends the stored password back; an empty one keeps it.
@@ -78,6 +88,7 @@ STEP_RECONFIGURE_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_PASSWORD): _PASSWORD,
         probatio.Required(CONF_SSL, default=True): bool,
         probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+        probatio.Required(CONF_MODEL, default="XT2"): _MODEL,
     }
 )
 STEP_REAUTH_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD})
@@ -209,7 +220,7 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
                 else:
                     pin = {CONF_CERTIFICATE: certificate} if certificate else {}
                     return self.async_create_entry(
-                        title="Lupus Electronics XT",
+                        title="Lupus Electronics",
                         data={**data, **pin, CONF_DEVICE_IDS: device_ids},
                     )
         return self.async_show_form(

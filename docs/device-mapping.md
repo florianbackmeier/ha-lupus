@@ -68,7 +68,7 @@ The panel has no code check over this API, so an **optional HA-side code**
 with HA access can disarm. Changing options reloads the entry.
 
 ### 1.2 Log events
-Event types (fixed set, ⚠ VERIFY the category tokens): `alarm`, `arm`, `disarm`, `tamper`, `contact`, `battery`, `power`, `other`; a message maps by token (`TRIGGER`/`ALARM` → `alarm`, `DISARM` → `disarm`, `ARM` → `arm`, `DC_OPEN`/`DC_CLOSE` → `contact`, …), anything else → `other`. The panel device is named "Lupus XT panel"; alarm unique ids are `<entry_id>_area_<n>_alarm`. Arming without a code is refused by Home Assistant core (`code_arm_required`) when a code is stored; a wrong code raises `invalid_code`.
+Event types (fixed set, ⚠ VERIFY the category tokens): `alarm`, `arm`, `disarm`, `tamper`, `contact`, `battery`, `power`, `other`; a message maps by token (`TRIGGER`/`ALARM` → `alarm`, `DISARM` → `disarm`, `ARM` → `arm`, `DC_OPEN`/`DC_CLOSE` → `contact`, …), anything else → `other`. The panel device is named "Lupus <model>" (for example "Lupus XT2 Plus"; D-32), or "Lupus Electronics" for an entry without a model; alarm unique ids are `<entry_id>_area_<n>_alarm`. Arming without a code is refused by Home Assistant core (`code_arm_required`) when a code is stored; a wrong code raises `invalid_code`.
 The library tracks the newest log row it has seen (timestamp + hash of the text). The first
 poll after setup only sets this baseline and fires nothing. Rows older than the baseline
 never fire. More than 10 new rows in one interval → debug log about the gap. Tests: a
