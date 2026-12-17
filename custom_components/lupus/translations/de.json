@@ -2,19 +2,21 @@
   "config": {
     "step": {
       "user": {
-        "title": "Mit der Lupus-XT-Zentrale verbinden",
+        "title": "Mit deiner Lupus-Electronics-Zentrale verbinden",
         "description": "Gib die Adresse und die Zugangsdaten der Weboberfläche der Zentrale ein. Ein eigener Zentralen-Benutzer für Home Assistant wird empfohlen.",
         "data": {
           "host": "Host",
           "username": "Benutzername",
           "password": "Passwort",
           "ssl": "HTTPS verwenden",
-          "verify_ssl": "SSL-Zertifikat prüfen"
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "model": "Zentralen-Modell"
         },
         "data_description": {
           "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
           "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
-          "verify_ssl": "Prüft das HTTPS-Zertifikat des Panels. Ist die Option aus, merkt sich die Integration das Zertifikat, das das Panel beim ersten Mal zeigt, und akzeptiert danach nur dieses; ändert es sich, wird der Fingerabdruck angezeigt."
+          "verify_ssl": "Prüft das HTTPS-Zertifikat des Panels. Ist die Option aus, merkt sich die Integration das Zertifikat, das das Panel beim ersten Mal zeigt, und akzeptiert danach nur dieses; ändert es sich, wird der Fingerabdruck angezeigt.",
+          "model": "Das auf der Zentrale aufgedruckte Modell. Die Zentrale meldet es nicht selbst; es benennt nur das Gerät in Home Assistant."
         }
       },
       "reauth_confirm": {
@@ -32,13 +34,15 @@
           "username": "Benutzername",
           "password": "Passwort",
           "ssl": "HTTPS verwenden",
-          "verify_ssl": "SSL-Zertifikat prüfen"
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "model": "Zentralen-Modell"
         },
         "data_description": {
           "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
           "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
           "verify_ssl": "Prüft das HTTPS-Zertifikat des Panels. Ist die Option aus, merkt sich die Integration das Zertifikat, das das Panel beim ersten Mal zeigt, und akzeptiert danach nur dieses; ändert es sich, wird der Fingerabdruck angezeigt.",
-          "password": "Leer lassen, um das aktuelle Passwort zu behalten."
+          "password": "Leer lassen, um das aktuelle Passwort zu behalten.",
+          "model": "Das auf der Zentrale aufgedruckte Modell. Die Zentrale meldet es nicht selbst; es benennt nur das Gerät in Home Assistant."
         }
       },
       "confirm_certificate": {
@@ -96,6 +100,15 @@
       "options": {
         "sim": "SIM-Karte",
         "gateway": "SMS-Gateway"
+      }
+    },
+    "model": {
+      "options": {
+        "XT1 Plus": "XT1 Plus",
+        "XT2": "XT2",
+        "XT2 Plus": "XT2 Plus",
+        "XT3": "XT3",
+        "XT4": "XT4"
       }
     }
   },

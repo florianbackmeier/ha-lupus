@@ -88,6 +88,7 @@ def entry_data(host: str, password: str = PASSWORD) -> dict[str, str | bool]:
         "password": password,
         "ssl": False,
         "verify_ssl": False,
+        "model": "XT2 Plus",
     }
 
 
@@ -102,7 +103,7 @@ def mock_config_entry(fake_panel: FakePanel) -> MockConfigEntry:
     """A config entry for ``fake_panel`` (not yet added to hass)."""
     return MockConfigEntry(
         domain=DOMAIN,
-        title="Lupus Electronics XT",
+        title="Lupus Electronics",
         # Fixed so that registry snapshots (identifiers, unique ids) are stable.
         entry_id="01LUPUSTESTENTRY00000000A",
         data=entry_data(fake_panel.host),

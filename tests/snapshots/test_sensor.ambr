@@ -2006,7 +2006,7 @@
     'state': '7',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][sensor.lupus_xt_panel_signal_strength-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][sensor.lupus_xt2_plus_signal_strength-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2022,7 +2022,7 @@
     'disabled_by': None,
     'domain': 'sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'sensor.lupus_xt_panel_signal_strength',
+    'entity_id': 'sensor.lupus_xt2_plus_signal_strength',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2045,14 +2045,14 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][sensor.lupus_xt_panel_signal_strength-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][sensor.lupus_xt2_plus_signal_strength-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Signal strength',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Signal strength',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.lupus_xt_panel_signal_strength',
+    'entity_id': 'sensor.lupus_xt2_plus_signal_strength',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,

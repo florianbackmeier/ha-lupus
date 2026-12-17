@@ -316,3 +316,15 @@ D-26 and the PyPI wording of D-14). The integration must work through HACS witho
   `tests/test_manifest_pin.py` fails when the library changed after the pinned commit.
 - Open TODO (README top): publish to PyPI, then pin `lupus==<version>` and drop the URL.
 - No tag or release exists yet, so HACS installs the default branch until the owner tags `vX.Y.Z`.
+
+## D-32 — Panel model chosen by the user; brand name without "XT" (accepted, 2026-12-17)
+The API reports no model (D-19), so the config flow asks for it (`model`: XT1 Plus, XT2, XT2 Plus,
+XT3, XT4; reconfigure can change it).
+- The panel device is named `Lupus <model>` and carries `model=<model>`; the manufacturer stays
+  `Lupus Electronics`. Entity friendly names follow the device name.
+- The integration name and entry title are `Lupus Electronics` (no "XT").
+- No entry migration: an entry without `model` keeps working as `Lupus Electronics` with no device
+  model, because guessing a model would be wrong more often than not.
+- Existing entity ids are not renamed (the registry keeps them); only the device name changes.
+- Brand images: `brand/logo*.png`, `dark_logo*.png` (wordmark) and `icon*.png`, `dark_icon*.png`
+  (wolf mark), rendered from `docs/assets/lupus-electronics.svg`.

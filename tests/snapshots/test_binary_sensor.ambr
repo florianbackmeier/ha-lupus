@@ -2396,7 +2396,7 @@
     'state': 'off',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_backup_battery-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_backup_battery-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2410,7 +2410,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_backup_battery',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_backup_battery',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2433,21 +2433,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_backup_battery-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_backup_battery-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Backup battery',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Backup battery',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_backup_battery',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_backup_battery',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_door_contacts-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_door_contacts-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2461,7 +2461,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': None,
-    'entity_id': 'binary_sensor.lupus_xt_panel_door_contacts',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_door_contacts',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2484,21 +2484,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_door_contacts-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_door_contacts-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'opening',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Door contacts',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Door contacts',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_door_contacts',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_door_contacts',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'on',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_gsm_signal-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_gsm_signal-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2512,7 +2512,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_gsm_signal',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_gsm_signal',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2535,21 +2535,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_gsm_signal-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_gsm_signal-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel GSM signal',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus GSM signal',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_gsm_signal',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_gsm_signal',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_mains_power-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_mains_power-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2563,7 +2563,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_mains_power',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_mains_power',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2586,21 +2586,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_mains_power-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_mains_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Mains power',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Mains power',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_mains_power',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_mains_power',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'on',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_radio_interference-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_radio_interference-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2614,7 +2614,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_radio_interference',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_radio_interference',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2637,21 +2637,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_radio_interference-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_radio_interference-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Radio interference',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Radio interference',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_radio_interference',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_radio_interference',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_tamper-entry]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_tamper-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -2665,7 +2665,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_tamper',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_tamper',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -2688,14 +2688,14 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt_panel_tamper-state]
+# name: test_snapshot_full_fixture[synthetic_xt2_full][binary_sensor.lupus_xt2_plus_tamper-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'tamper',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Tamper',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Tamper',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_tamper',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_tamper',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -7088,7 +7088,7 @@
     'state': 'off',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_backup_battery-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_backup_battery-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7102,7 +7102,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_backup_battery',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_backup_battery',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7125,21 +7125,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_backup_battery-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_backup_battery-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Backup battery',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Backup battery',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_backup_battery',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_backup_battery',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_door_contacts-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_door_contacts-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7153,7 +7153,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': None,
-    'entity_id': 'binary_sensor.lupus_xt_panel_door_contacts',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_door_contacts',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7176,21 +7176,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_door_contacts-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_door_contacts-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'opening',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Door contacts',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Door contacts',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_door_contacts',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_door_contacts',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_gsm_signal-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_gsm_signal-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7204,7 +7204,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_gsm_signal',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_gsm_signal',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7227,21 +7227,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_gsm_signal-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_gsm_signal-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel GSM signal',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus GSM signal',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_gsm_signal',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_gsm_signal',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_mains_power-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_mains_power-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7255,7 +7255,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_mains_power',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_mains_power',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7278,21 +7278,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_mains_power-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_mains_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Mains power',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Mains power',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_mains_power',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_mains_power',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'on',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_radio_interference-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_radio_interference-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7306,7 +7306,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_radio_interference',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_radio_interference',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7329,21 +7329,21 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_radio_interference-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_radio_interference-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Radio interference',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Radio interference',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_radio_interference',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_radio_interference',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_tamper-entry]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_tamper-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -7357,7 +7357,7 @@
     'disabled_by': None,
     'domain': 'binary_sensor',
     'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_tamper',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_tamper',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -7380,14 +7380,14 @@
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt_panel_tamper-state]
+# name: test_snapshot_real_xt2_capture[XT2_0.0.3.5L][binary_sensor.lupus_xt2_plus_tamper-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'tamper',
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Tamper',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT2 Plus Tamper',
     }),
     'context': <ANY>,
-    'entity_id': 'binary_sensor.lupus_xt_panel_tamper',
+    'entity_id': 'binary_sensor.lupus_xt2_plus_tamper',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,

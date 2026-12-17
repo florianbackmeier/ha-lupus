@@ -1,4 +1,4 @@
-"""The Lupus Electronics XT integration."""
+"""The Lupus Electronics integration."""
 
 from dataclasses import dataclass, field
 
@@ -21,10 +21,10 @@ from lupus import LupusClient, LupusPanel
 from lupus.models import DeviceType
 
 from .code import CodeLock
-from .const import CONF_CERTIFICATE, CONF_CODE, DOMAIN, MANUFACTURER
+from .const import CONF_CERTIFICATE, CONF_CODE, CONF_MODEL, DOMAIN
 from .stale import may_remove
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
-from .entity import PANEL_NAME, panel_identifier
+from .entity import panel_device_info
 from .services import async_setup_services
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -88,9 +88,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
 
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={panel_identifier(entry.entry_id)},
-        name=PANEL_NAME,
-        manufacturer=MANUFACTURER,
+        **panel_device_info(entry.entry_id, entry.data.get(CONF_MODEL)),
     )
     try:
         await fast.async_config_entry_first_refresh()

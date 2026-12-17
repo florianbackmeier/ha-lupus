@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers.selector import TextSelector
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -29,7 +29,7 @@ from lupus.testing import FakePanel
 
 from .conftest import DOMAIN, PASSWORD, USERNAME, WRONG_PASSWORD, entry_data
 
-TITLE = "Lupus Electronics XT"
+TITLE = "Lupus Electronics"
 GET_JSON = "custom_components.lupus.config_flow.LupusClient.get_json"
 # Device ids of the default FakePanel fixture (synthetic_xt2): the D-19 fingerprint.
 FIXTURE_DEVICE_IDS = ["dev-1", "dev-2", "dev-3"]
@@ -285,7 +285,14 @@ async def test_user_step_defaults(hass: HomeAssistant) -> None:
         DOMAIN, context={"source": SOURCE_USER}
     )
 
-    assert schema_keys(result) == ["host", "username", "password", "ssl", "verify_ssl"]
+    assert schema_keys(result) == [
+        "host",
+        "username",
+        "password",
+        "ssl",
+        "verify_ssl",
+        "model",
+    ]
     schema = result["data_schema"]
     assert schema is not None
     defaults = {
@@ -294,6 +301,50 @@ async def test_user_step_defaults(hass: HomeAssistant) -> None:
         if str(key) in ("ssl", "verify_ssl")
     }
     assert defaults == {"ssl": True, "verify_ssl": False}
+
+
+@pytest.mark.parametrize("model", ["XT1 Plus", "XT2", "XT2 Plus", "XT3", "XT4"])
+async def test_model_is_stored(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    user_input: dict[str, str | bool],
+    mock_setup_entry: AsyncMock,
+    model: str,
+) -> None:
+    flow_id = await start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, user_input | {"model": model}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["model"] == model
+
+
+async def test_unknown_model_is_rejected(
+    hass: HomeAssistant, user_input: dict[str, str | bool]
+) -> None:
+    flow_id = await start_flow(hass)
+
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(
+            flow_id, user_input | {"model": "XT9"}
+        )
+
+
+async def test_reconfigure_can_change_the_model(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_setup_entry: AsyncMock
+) -> None:
+    entry = make_entry(fake_panel.host)
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], entry_data(fake_panel.host) | {"model": "XT3"}
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["model"] == "XT3"
 
 
 async def test_user_step_password_is_a_password_selector(hass: HomeAssistant) -> None:
@@ -680,6 +731,7 @@ async def test_reconfigure_form_never_suggests_the_stored_password(
         "username": USERNAME,
         "ssl": False,
         "verify_ssl": False,
+        "model": "XT2 Plus",
     }
     assert PASSWORD not in json.dumps(suggested(result))
     selector = selector_of(result, "password")

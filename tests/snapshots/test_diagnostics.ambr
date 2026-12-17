@@ -1587,6 +1587,7 @@
           'dev-15',
         ]),
         'host': '**REDACTED**',
+        'model': 'XT2 Plus',
         'password': '**REDACTED**',
         'ssl': False,
         'username': '**REDACTED**',

@@ -1,4 +1,4 @@
-"""Constants for the Lupus Electronics XT integration."""
+"""Constants for the Lupus Electronics integration."""
 
 from datetime import timedelta
 
@@ -8,6 +8,8 @@ FAST_INTERVAL = timedelta(seconds=2)
 SLOW_INTERVAL = timedelta(seconds=60)
 
 CONF_DEVICE_IDS = "device_ids"
+CONF_MODEL = "model"
+PANEL_MODELS = ("XT1 Plus", "XT2", "XT2 Plus", "XT3", "XT4")
 CONF_CODE = "code"
 CONF_HOME1 = "home1"
 CONF_HOME2 = "home2"
