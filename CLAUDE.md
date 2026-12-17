@@ -45,6 +45,12 @@ everything tested.
    but never force-pushes, tags, releases, publishes or opens a PR. The owner does those, and
    the deny list in `.claude/settings.json` enforces it. Never open issues or PRs on other people's repositories.
 
+9. **Library pin:** `custom_components/lupus/manifest.json` pins `lupus` to a commit sha
+   (`requirements`). Whenever a commit changes anything under `lupus/`, make a follow-up
+   commit that updates that sha to the library commit (the latest one touching `lupus/`,
+   not the follow-up itself) and touches nothing else. Push the library commit first so
+   the sha resolves. Use `git log -1 --format=%H -- lupus/` to get it.
+
 ## Commands
 ```bash
 scripts/check-all.sh            # both packages: ruff, mypy strict, tests, coverage gates, hassfest (Docker)
