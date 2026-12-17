@@ -66,8 +66,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     slow = LupusSlowCoordinator(hass, entry, panel)
     entry.runtime_data = LupusData(client=client, panel=panel, fast=fast, slow=slow)
 
+    info = panel_device_info(entry.entry_id)
     dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **panel_device_info(entry.entry_id)
+        config_entry_id=entry.entry_id,
+        identifiers=info["identifiers"],
+        name=info["name"],
+        manufacturer=info["manufacturer"],
     )
     await fast.async_config_entry_first_refresh()
     # The slow cycle reads many forms; it must not delay setup or fail it.
