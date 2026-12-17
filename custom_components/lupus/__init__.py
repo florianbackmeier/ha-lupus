@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -126,6 +126,8 @@ async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: LupusConfigEntry, device_entry: dr.DeviceEntry
 ) -> bool:
     """Let the user delete a device the panel no longer reports (never a live one)."""
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
     return may_remove(entry.entry_id, entry.runtime_data.panel, device_entry.identifiers)
 
 

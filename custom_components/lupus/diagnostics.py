@@ -12,7 +12,7 @@ from lupus.redaction import Redactor
 from . import LupusConfigEntry
 
 REDACTED = "**REDACTED**"
-REDACTED_ENTRY_KEYS = {"host", "username", "password", "code"}
+REDACTED_ENTRY_KEYS = {"host", "username", "password", "code", "certificate"}
 # Substrings of device row keys that identify people, places, hardware or credentials.
 SENSITIVE_PARTS = (
     "name",

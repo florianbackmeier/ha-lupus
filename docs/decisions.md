@@ -286,3 +286,20 @@ Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 - **Deferred to Phase 5 (owner decision at the gate):** TLS pinning with
   `aiohttp.Fingerprint`, probing the reconfigure flow through the live client,
   `async_remove_config_entry_device`, a Nuki capture for the status sensor and door link.
+
+## D-30 — Phase 5 gate fixes: pinning by exact certificate, stale-device guards (accepted, 2026-12-17)
+- Pinning compares the peer certificate byte for byte after the handshake
+  (`pinned_context`), with no chain validation, so an expired or weak self-signed
+  panel certificate still works and any other certificate fails before a request is sent.
+- Reconfigure never sends credentials to a panel that shows another certificate than the
+  pinned one: it shows both SHA-256 fingerprints first (`confirm_certificate`). Reauth
+  keeps an existing pin and pins only an entry that has none. The user step pins silently
+  (first use). No migration for entries without a pin: nothing is released yet.
+- Stale removal counts only while the fast lists that once had rows still have rows
+  (`has_fast_devices`), and the UPIC list and the camera list have been read
+  (`devices_complete`, `cameras_complete`). Manual removal is refused until then and
+  while the entry is not loaded. Removal uses `async_remove_device`.
+- Platforms forget a device's entity keys when the entity is removed, not when the device
+  is absent from one poll.
+- `certificate` is redacted in diagnostics. `LupusConnectionError` no longer chains the
+  aiohttp error (it can carry host and certificate details).

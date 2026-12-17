@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import hmac
 import json
 import math
 import ssl
@@ -75,20 +76,36 @@ def _ssl_context(*, verify: bool) -> ssl.SSLContext:
     return context
 
 
-def pinned_context(pem: str) -> ssl.SSLContext:
-    """A context that trusts exactly one certificate (a pinned, self-signed panel).
+class _PinnedSSLObject(ssl.SSLObject):
+    """Accepts the handshake only when the peer certificate is the pinned one."""
 
-    Built without the system CA store (loading it blocks): the pinned certificate is the
-    only trust anchor, so any other certificate fails the handshake before credentials
-    are sent. The host name is not checked: panels are reached by IP address.
+    pinned_der: bytes = b""
+
+    def do_handshake(self) -> None:
+        super().do_handshake()
+        # Compared as bytes so an expired or weak self-signed certificate still works:
+        # trust comes from the pin, not from a chain.
+        seen = self.getpeercert(binary_form=True)
+        if seen is None or not hmac.compare_digest(seen, self.pinned_der):
+            raise ssl.SSLCertVerificationError("peer certificate is not the pinned one")
+
+
+def pinned_context(pem: str) -> ssl.SSLContext:
+    """A context that accepts exactly one certificate (a pinned, self-signed panel).
+
+    The handshake fails before any request is sent unless the peer presents the pinned
+    certificate byte for byte. Validity dates and key size of the pinned certificate do
+    not matter, and the host name is not checked: panels are reached by IP address.
     """
+    der = ssl.PEM_cert_to_DER_cert(pem)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.set_ciphers(_CIPHERS)
     context.check_hostname = False
-    context.verify_mode = ssl.CERT_REQUIRED
-    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-    context.load_verify_locations(cadata=pem)
+    context.verify_mode = ssl.CERT_NONE
+    context.sslobject_class = type(
+        "PinnedSSLObject", (_PinnedSSLObject,), {"pinned_der": der}
+    )
     return context
 
 
@@ -212,7 +229,7 @@ class LupusClient:
         except (aiohttp.ClientError, OSError) as err:
             raise LupusConnectionError(
                 f"Cannot reach the panel: {type(err).__name__}"
-            ) from err
+            ) from None
         if not check_status:
             return RawResponse(status, body)
         if status == 401:

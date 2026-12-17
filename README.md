@@ -50,7 +50,7 @@ confirmed. Developer notes are in [`docs/development.md`](docs/development.md).
 | 52 | IR controller | one button per learned mode |
 | other | Unknown types | common entities only, plus a repair issue |
 
-Cameras configured on the panel appear as camera entities with still images.
+Cameras configured on the panel appear as camera entities (disabled by default).
 The full mapping is in [`docs/device-mapping.md`](docs/device-mapping.md).
 
 ## Installation
@@ -61,7 +61,7 @@ Requires Home Assistant 2026.11 or newer.
    HACS → Integrations → menu → Custom repositories → add this repository as
    *Integration*, then download **Lupus XT**.
 2. Restart Home Assistant.
-3. Settings → Devices & services → Add integration → **Lupus XT**.
+3. Settings → Devices & services → Add integration → **Lupus Electronics XT**.
 
 Manual installation: copy `custom_components/lupus` into your configuration directory.
 
@@ -78,8 +78,8 @@ Manual installation: copy `custom_components/lupus` into your configuration dire
 |---|---|
 | Host | IP address or host name of the panel; append a port if needed (`192.0.2.10:8080`) |
 | Username, Password | A panel user |
-| Use HTTPS | Connect with HTTPS |
-| Verify SSL certificate | Panels use a self-signed certificate. With HTTPS on and verification off, the integration stores the certificate it sees on first connect and then accepts only that one (trust on first use) |
+| Use HTTPS | Connect with HTTPS (default: on) |
+| Verify SSL certificate | Default: off. Panels use a self-signed certificate. With HTTPS on and verification off, the integration stores the certificate it sees on first connect and then accepts only that one (trust on first use) |
 
 The panel reports no serial number, so the integration identifies it by the ids of its
 devices; it refuses to be set up twice for the same panel and refuses to be pointed at a
@@ -93,7 +93,7 @@ again) and **Reauthenticate** when the password changed.
 | Option | Meaning |
 |---|---|
 | Home 1, Home 2, Home 3 | Which Home Assistant state each home mode maps to (armed home, night, vacation, custom bypass) or hidden. A state can be used once |
-| Alarm code | Optional, 4 to 8 digits. The panel does not check a code on this interface, so Home Assistant checks it. It is also required to operate Nuki locks |
+| Alarm code | Optional, 4 to 8 digits. The panel does not check a code on this interface, so Home Assistant checks it. When set, it is also required to operate Nuki locks; without a code anyone with access to Home Assistant can disarm the panel and unlock the door |
 | Remove the alarm code | Deletes the stored code |
 
 Without an alarm code, a repair issue reminds you that anyone with access to Home Assistant
@@ -105,12 +105,12 @@ Polling intervals are not configurable by design.
 
 | Action | Purpose |
 |---|---|
-| `lupus.send_sms` | Send an SMS through the panel (SIM or gateway). Administrators only |
+| `lupus.send_sms` | Send an SMS through the panel. Fields: `config_entry_id` (the panel), `number` (digits, optional leading `+`), `message`, `provider` (`sim` or `gateway`, default `sim`). Administrators only; limited to a few messages per hour |
 | `lupus.turn_on_for` | Switch an outlet on for a duration, then off |
 
 Standard Home Assistant actions work on the alarm panel, switches, lights, covers, climate,
-locks, numbers, selects and buttons. Changing device settings (setting switches, selects
-and numbers in the configuration category) is limited to administrators.
+locks, numbers, selects and buttons. Changing the panel's settings for a device (the setting switches and selects, and the
+shutter, meter and thermostat numbers) is limited to administrators.
 
 ## Data updates
 
@@ -175,13 +175,13 @@ reacting to panel log events.
 - Polling only; commands are confirmed by the next poll.
 - The panel reports no serial, MAC address or model, so discovery is not possible and the
   panel device has no model or firmware.
-- Cameras give still images only (no live stream).
+- Camera entities are disabled by default because they load the panel; enable them per camera. They show still images and an MJPEG stream through the panel; only one stream or still is read at a time, so viewing a camera can slow polling.
 - Unverified on hardware: shutter position 100 = open, thermostat range, light colour
   temperature scale, Nuki details (status sensor, door link), detector and log tokens.
 - A device that disappears from the panel is removed from Home Assistant after about
   half an hour.
 - A pinned certificate is the only one accepted. If the panel gets a new or renewed
-  certificate, reconfigure the entry to pin it again.
+  certificate, reconfigure the entry and confirm the new fingerprint.
 - XT4 is best effort.
 
 ## Troubleshooting
@@ -190,7 +190,7 @@ reacting to panel log events.
   browser from the Home Assistant machine. Stop other clients that poll the panel.
 - **Invalid authentication:** use the credentials of the panel's web interface; Home Assistant
   starts reauthentication when they stop working.
-- **Certificate error after a panel firmware update:** reconfigure the entry to pin the new certificate.
+- **Certificate error after a panel firmware update or reset:** reconfigure the entry. If the certificate changed, you are shown both fingerprints before anything is sent; compare them with the panel's. An expired panel certificate still works, because only the pinned certificate counts.
 - **Entities unavailable:** the panel is overloaded or offline. Look for one message in the log
   and wait for "The panel is available again".
 - **A device shows only common entities:** its type is unknown. Open an issue and attach the
@@ -200,7 +200,7 @@ reacting to panel log events.
 
 ## Removal
 
-1. Settings → Devices & services → Lupus XT → ⋮ → **Delete**.
+1. Settings → Devices & services → Lupus Electronics XT → ⋮ → **Delete**.
 2. Remove automations that refer to its entities.
 3. Remove the integration with HACS (or delete `custom_components/lupus`) and restart.
 4. Optionally delete the dedicated panel user.
@@ -234,7 +234,7 @@ both can exist side by side, but only one should talk to the panel.
 
 1. Note the entities you use (alarm panel, binary sensors, switches).
 2. Delete the core Lupus entry (Settings → Devices & services → Lupusec → Delete).
-3. Add **Lupus XT** and use the table of device types above.
+3. Add **Lupus Electronics XT** and use the table of device types above.
 4. Re-point automations, scripts and dashboards. Entity ids differ, and there are many
    more entities (diagnostic ones are hidden by default).
 

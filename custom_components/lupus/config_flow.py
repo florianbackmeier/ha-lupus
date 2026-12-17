@@ -36,6 +36,7 @@ from lupus import (
     LupusPanel,
     LupusResponseError,
     async_fetch_certificate,
+    certificate_sha256,
 )
 
 from .code import hash_code
@@ -105,17 +106,21 @@ def _loose(host: str) -> str:
 
 
 async def _fingerprint(
-    hass: Any, data: Mapping[str, Any], *, repin: bool = True
+    hass: Any,
+    data: Mapping[str, Any],
+    *,
+    repin: bool = True,
+    certificate: str | None = None,
 ) -> tuple[str | None, list[str], str | None]:
     """Connect with ``data``; return (error key, sorted device ids, pinned certificate).
 
     Without certificate verification the panel's own certificate is pinned (trust on
     first use) so that later connections accept only it. ``repin`` False keeps the
-    stored one (reauth must not silently trust a new certificate).
+    stored one (reauth must not silently trust a new certificate). A ``certificate``
+    the user already confirmed is used as is.
     """
     verify_ssl = data[CONF_VERIFY_SSL]
-    certificate: str | None = None
-    if data[CONF_SSL] and not verify_ssl:
+    if data[CONF_SSL] and not verify_ssl and certificate is None:
         certificate = data.get(CONF_CERTIFICATE)
         if repin or not certificate:
             try:
@@ -163,6 +168,7 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     MINOR_VERSION = 1
+    _changed: tuple[dict[str, Any], str]
 
     @staticmethod
     @callback
@@ -247,6 +253,47 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _finish_reconfigure(
+        self,
+        entry: ConfigEntry,
+        updates: dict[str, Any],
+        certificate: str | None,
+        errors: dict[str, str],
+    ) -> ConfigFlowResult | None:
+        """Probe the panel with ``updates``; return the result, or None with ``errors``."""
+        error, device_ids, pinned = await _fingerprint(
+            self.hass, {**entry.data, **updates}, certificate=certificate
+        )
+        if error is not None:
+            errors["base"] = error
+            return None
+        if not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
+            return self.async_abort(reason="wrong_panel")
+        # Reconfigure is the explicit act of trusting the panel's certificate.
+        return self.async_update_reload_and_abort(
+            entry, data_updates={**updates, CONF_CERTIFICATE: pinned}
+        )
+
+    async def async_step_confirm_certificate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show both fingerprints when the panel presents another certificate."""
+        entry = self._get_reconfigure_entry()
+        updates, seen = self._changed
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            result = await self._finish_reconfigure(entry, updates, seen, errors)
+            if result is not None:
+                return result
+        return self.async_show_form(
+            step_id="confirm_certificate",
+            errors=errors,
+            description_placeholders={
+                "old": certificate_sha256(entry.data[CONF_CERTIFICATE]),
+                "new": certificate_sha256(seen),
+            },
+        )
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -263,19 +310,22 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
                 updates = {**user_input, CONF_HOST: host}
                 if not updates.get(CONF_PASSWORD):
                     updates[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
-                error, device_ids, certificate = await _fingerprint(
-                    self.hass, {**entry.data, **updates}
-                )
-                if error is not None:
-                    errors["base"] = error
-                elif not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
-                    return self.async_abort(reason="wrong_panel")
-                else:
-                    # Reconfigure is the explicit act of trusting the panel's certificate.
-                    updates[CONF_CERTIFICATE] = certificate
-                    return self.async_update_reload_and_abort(
-                        entry, data_updates=updates
-                    )
+                stored = entry.data.get(CONF_CERTIFICATE)
+                if updates[CONF_SSL] and not updates[CONF_VERIFY_SSL] and stored:
+                    # Nothing is sent to a panel that now shows another certificate
+                    # until the owner has compared the fingerprints.
+                    try:
+                        seen = await async_fetch_certificate(updates[CONF_HOST])
+                    except LupusConnectionError:
+                        errors["base"] = "cannot_connect"
+                    else:
+                        if seen != stored:
+                            self._changed = (updates, seen)
+                            return await self.async_step_confirm_certificate()
+                if "base" not in errors:
+                    result = await self._finish_reconfigure(entry, updates, None, errors)
+                    if result is not None:
+                        return result
         suggested = {
             key: value
             for key, value in (user_input or entry.data).items()
