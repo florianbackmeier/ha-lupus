@@ -2,8 +2,8 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 3 — slices 1-8 done (integration core, Bronze/Silver `done` in `quality_scale.yaml`); gate not yet run. Phase 2 signed off by the owner ("Start Phase 3").
-**Last gate:** Phase 1 signed off by the owner.
+**Current phase:** 3 — done, gate run, **PENDING OWNER** (`work/gates/phase-3.md`; sign-off only).
+**Last gate:** Phase 2 signed off by the owner ("Start Phase 3").
 
 ## Done in Phase 0
 - Tasks 2–9, 12, 13 (2026-12-15): references, vendored HA guidance, library and integration
@@ -78,3 +78,5 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Type 81 (smart switch) has no `alarm` binary sensor yet (Phase 4).
 - `reachable` feeding panel availability.
 - Docs rules (README) and `dependency-transparency` stay `todo` until Phases 5/6.
+- Open after the gate: reconfigure probe may overlap a poll on a loaded entry (rule 7); TLS pinning and the Phase 3 leftovers are Phase 4 item 0 (D-27).
+- `via_device_id` and the registry lookups pass on the HA 2026.11.0 CI job.
