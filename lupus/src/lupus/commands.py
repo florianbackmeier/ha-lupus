@@ -371,8 +371,11 @@ def _check_setting(key: str, value: FormValue) -> None:
         if value not in (0, 1):
             raise ValueError(f"{key} must be 0 or 1")
     elif key.startswith("sresp_"):
-        if isinstance(value, str) or not 0 <= value <= 99:
-            raise ValueError(f"{key} must be 0..99")
+        # 0..99 are the named responses; 100..115 are sensor events and 150..165 scenes.
+        if isinstance(value, str) or not (
+            0 <= value <= 99 or 100 <= value <= 115 or 150 <= value <= 165
+        ):
+            raise ValueError(f"{key} must be 0..99, 100..115 or 150..165")
     elif key == "name":
         if (
             not isinstance(value, str)

@@ -232,8 +232,8 @@ def test_flags_reject_other_numbers(key: str, value: Any) -> None:
         pytest.param("sresp_button_4", "sresp_button_4", id="button-4"),
     ],
 )
-@pytest.mark.parametrize("value", [0, 1, 50, 99])
-def test_sresp_values_accept_zero_to_ninety_nine(
+@pytest.mark.parametrize("value", [0, 1, 50, 99, 100, 107, 115, 150, 158, 165])
+def test_sresp_values_accept_the_three_documented_ranges(
     key: str, target: str, value: int
 ) -> None:
     assert commands.build_device_edit_form(ssform(), {key: value}).form[target] == value
@@ -250,7 +250,21 @@ def test_sresp_values_accept_zero_to_ninety_nine(
         "sresp_button_4",
     ],
 )
-@pytest.mark.parametrize("value", [-1, 100, 255, 10**9, "100", "-1"])
+# Numeric text ("100") and bools are coerced to int before the range check, so they
+# are judged by their number and are not listed here.
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(-1, id="negative"),
+        pytest.param(116, id="gap-start"),
+        pytest.param(130, id="gap-middle"),
+        pytest.param(149, id="gap-end"),
+        pytest.param(166, id="above-scenes"),
+        pytest.param(255, id="255"),
+        pytest.param(10**9, id="huge"),
+        pytest.param("abc", id="non-numeric-text"),
+    ],
+)
 def test_sresp_values_reject_out_of_range(key: str, value: Any) -> None:
     with pytest.raises(ValueError, match=r"\S"):
         commands.build_device_edit_form(ssform(), {key: value})
