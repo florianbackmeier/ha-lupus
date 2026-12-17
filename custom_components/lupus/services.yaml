@@ -1,0 +1,26 @@
+send_sms:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: lupus
+    number:
+      required: true
+      example: "+491701234567"
+      selector:
+        text:
+    message:
+      required: true
+      selector:
+        text:
+          multiline: true
+    provider:
+      required: false
+      default: sim
+      selector:
+        select:
+          translation_key: sms_provider
+          options:
+            - sim
+            - gateway

@@ -83,6 +83,12 @@
         "armed_custom_bypass": "Armed custom bypass",
         "hidden": "Hidden"
       }
+    },
+    "sms_provider": {
+      "options": {
+        "sim": "SIM card",
+        "gateway": "SMS gateway"
+      }
     }
   },
   "exceptions": {
@@ -100,6 +106,21 @@
     },
     "mode_hidden": {
       "message": "This alarm mode is hidden in the integration options"
+    },
+    "entry_not_found": {
+      "message": "The panel was not found"
+    },
+    "entry_not_loaded": {
+      "message": "The panel is not loaded"
+    },
+    "invalid_number": {
+      "message": "The phone number must be 3 to 20 digits with an optional leading +"
+    },
+    "invalid_message": {
+      "message": "The message must be 1 to 500 characters without control characters"
+    },
+    "sms_rate_limited": {
+      "message": "Too many text messages: one every 10 seconds and five per hour are allowed"
     }
   },
   "entity": {
@@ -161,6 +182,30 @@
               "other": "Other"
             }
           }
+        }
+      }
+    }
+  },
+  "services": {
+    "send_sms": {
+      "name": "Send SMS",
+      "description": "Send a text message through the panel. Only administrators can use this action. Each panel is limited to one message every 10 seconds and five per hour.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Panel",
+          "description": "The Lupus panel that sends the message."
+        },
+        "number": {
+          "name": "Phone number",
+          "description": "Digits with an optional leading +."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Text of 1 to 500 characters."
+        },
+        "provider": {
+          "name": "Provider",
+          "description": "Send through the SIM card in the panel or through the configured SMS gateway."
         }
       }
     }

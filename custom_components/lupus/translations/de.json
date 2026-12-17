@@ -83,6 +83,12 @@
         "armed_custom_bypass": "Scharf (benutzerdefiniert)",
         "hidden": "Ausgeblendet"
       }
+    },
+    "sms_provider": {
+      "options": {
+        "sim": "SIM-Karte",
+        "gateway": "SMS-Gateway"
+      }
     }
   },
   "exceptions": {
@@ -100,6 +106,21 @@
     },
     "mode_hidden": {
       "message": "Dieser Alarmmodus ist in den Optionen der Integration ausgeblendet"
+    },
+    "entry_not_found": {
+      "message": "Die Zentrale wurde nicht gefunden"
+    },
+    "entry_not_loaded": {
+      "message": "Die Zentrale ist nicht geladen"
+    },
+    "invalid_number": {
+      "message": "Die Telefonnummer muss aus 3 bis 20 Ziffern mit optionalem führendem + bestehen"
+    },
+    "invalid_message": {
+      "message": "Die Nachricht muss 1 bis 500 Zeichen ohne Steuerzeichen enthalten"
+    },
+    "sms_rate_limited": {
+      "message": "Zu viele SMS: erlaubt sind eine alle 10 Sekunden und fünf pro Stunde"
     }
   },
   "entity": {
@@ -161,6 +182,30 @@
               "other": "Sonstiges"
             }
           }
+        }
+      }
+    }
+  },
+  "services": {
+    "send_sms": {
+      "name": "SMS senden",
+      "description": "Sendet eine Textnachricht über die Zentrale. Nur Administratoren können diese Aktion nutzen. Pro Zentrale sind eine Nachricht alle 10 Sekunden und fünf pro Stunde erlaubt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zentrale",
+          "description": "Die Lupus-Zentrale, die die Nachricht sendet."
+        },
+        "number": {
+          "name": "Telefonnummer",
+          "description": "Ziffern mit optionalem führendem +."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Text mit 1 bis 500 Zeichen."
+        },
+        "provider": {
+          "name": "Anbieter",
+          "description": "Über die SIM-Karte der Zentrale oder das eingerichtete SMS-Gateway senden."
         }
       }
     }
