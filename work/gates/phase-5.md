@@ -13,4 +13,4 @@ Gate tree: e1ec3ad (fresh clone).
 - Opus reviews `ha` and `security`: see `work/reviews/phase-5.md`; all defects fixed, suggestions listed.
 - ⚠ VERIFY still open: real panel certificate (validity, key size), plus the Phase 4 list in STATUS.md.
 
-PENDING OWNER
+SIGNED OFF by the owner ("Sign off Phase 5"), 2026-12-17.
