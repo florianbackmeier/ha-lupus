@@ -1,6 +1,7 @@
-# Installing Lupus XT in your own Home Assistant (before the release)
+# Installing Lupus XT by hand (offline bundle)
 
-The repository is private and the library is not on PyPI yet (D-26), so HACS cannot be used.
+**Normal installation is HACS, see the README (D-31).** This manual is only for a Home Assistant
+that cannot reach github.com. The library is not on PyPI yet.
 You install two things by hand: the **integration** (`custom_components/lupus`) and the
 **library** (`lupus`, the Python package it imports). One zip contains both, laid out as your
 Home Assistant configuration directory expects.

@@ -303,3 +303,16 @@ Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
   is absent from one poll.
 - `certificate` is redacted in diagnostics. `LupusConnectionError` no longer chains the
   aiohttp error (it can carry host and certificate details).
+
+## D-31 — Public repo: HACS install with the library pinned to a commit (accepted, 2026-12-17)
+The repository is public (supersedes the "stays private" and "pins `lupus==0.1.0a1`" parts of
+D-26 and the PyPI wording of D-14). The integration must work through HACS without a PyPI release:
+- `manifest.json` `requirements` is `lupus @ https://github.com/florianbackmeier/ha-lupus/archive/<sha>.zip#subdirectory=lupus`.
+  The archive form needs no git binary in the Home Assistant container. Verified: `uv pip install`
+  of that URL into a clean venv imports `lupus`. ⚠ VERIFY: hassfest accepts a URL requirement; fallback
+  `git+https://...@<sha>#subdirectory=lupus`.
+- The pin is the last commit that changed `lupus/src` or `lupus/pyproject.toml`. `scripts/pin-library.sh`
+  writes it; run it in its own commit after every library change and push before users update.
+  `tests/test_manifest_pin.py` fails when the library changed after the pinned commit.
+- Open TODO (README top): publish to PyPI, then pin `lupus==<version>` and drop the URL.
+- No tag or release exists yet, so HACS installs the default branch until the owner tags `vX.Y.Z`.
