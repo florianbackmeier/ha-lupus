@@ -13,13 +13,18 @@ GAP_THRESHOLD = 10
 _KEEP_ON_NONE_RSSI = frozenset({"rssi", "reachable"})
 
 
+_KEEP_WHEN_EMPTY = frozenset({"readings", "raw_status"})
+
+
 def _overlay(base: Device, later: Device) -> Device:
     changes: dict[str, Any] = {}
     for item in fields(Device):
         name = item.name
         if name in _KEEP_ON_NONE_RSSI or name == "raw":
             continue
-        if (value := getattr(later, name)) is not None:
+        value = getattr(later, name)
+        # An empty default must not erase what an earlier list row carried.
+        if value is not None and (value or name not in _KEEP_WHEN_EMPTY):
             changes[name] = value
     # A PSS row only has a status token; status_ex from the sensor list is authoritative.
     if "status_ex" in base.raw and "status_ex" not in later.raw:
@@ -76,7 +81,9 @@ def assign_logs(
     for device_id, device in devices.items():
         newest = latest.get((device.area, device.zone))
         result[device_id] = (
-            device if newest is None else replace(device, logmsg=newest.message)
+            device
+            if newest is None
+            else replace(device, logmsg=newest.message, last_log=newest)
         )
     return result
 
