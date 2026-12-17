@@ -284,16 +284,28 @@ def lock(device_id: str, action: LockAction) -> Command:
     return Command("/action/nukiCmd", {"id": _device_id(device_id), "action": code})
 
 
-def _sms(number: object, text: object) -> tuple[str, str]:
-    if not isinstance(number, str) or not isinstance(text, str):
-        raise TypeError("number and text must be strings")
+def validate_sms_number(number: object) -> str:
+    """Return ``number`` if it is digits with an optional leading ``+``."""
+    if not isinstance(number, str):
+        raise TypeError("number must be a string")
     if not _NUMBER.fullmatch(number):
         raise ValueError("number must be digits with an optional leading +")
+    return number
+
+
+def validate_sms_text(text: object) -> str:
+    """Return ``text`` if it is 1..500 characters without hidden characters."""
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
     if not 1 <= len(text) <= MAX_SMS_TEXT or any(
         _is_hidden(c) and c != "\n" for c in text
     ):
         raise ValueError("text must be 1..500 characters without control characters")
-    return number, text
+    return text
+
+
+def _sms(number: object, text: object) -> tuple[str, str]:
+    return validate_sms_number(number), validate_sms_text(text)
 
 
 def send_sms(number: str, text: str) -> Command:

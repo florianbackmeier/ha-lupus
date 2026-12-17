@@ -13,9 +13,11 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from lupus import LupusClient, LupusPanel
 
+from .services import async_setup_services
 from .entity import panel_device_info
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
 
@@ -38,6 +40,12 @@ class LupusData:
 
 
 type LupusConfigEntry = ConfigEntry[LupusData]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions once, so they exist before any entry is loaded."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bool:
