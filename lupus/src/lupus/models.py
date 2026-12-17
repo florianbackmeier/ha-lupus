@@ -132,10 +132,16 @@ class Device:
     logmsg: str | None = None
     active: bool | None = None
     version: str | None = None
+    # Measured values of types 20, 54 and 78 by name; only tokens the row carries.
+    readings: Mapping[str, float] = field(default_factory=dict, hash=False)
+    alarm_reason: str | None = None
+    raw_status: str = ""
+    last_log: LogEntry | None = None
 
     def __post_init__(self) -> None:
         """Freeze a copy of ``raw`` so later changes to the source do not leak in."""
         object.__setattr__(self, "raw", MappingProxyType(dict(self.raw)))
+        object.__setattr__(self, "readings", MappingProxyType(dict(self.readings)))
 
 
 class LogCategory(StrEnum):

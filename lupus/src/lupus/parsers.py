@@ -292,6 +292,34 @@ def _is_on(device_type: DeviceType, row: Mapping[str, Any], status: str) -> bool
     return False if "{WEB_MSG_PSS_OFF}" in status else None
 
 
+READING_TYPES = frozenset(
+    {DeviceType.TEMPERATURE, DeviceType.ROOM_SENSOR, DeviceType.LIGHT_SENSOR}
+)
+_READINGS = (
+    ("temperature", parse_temperature_c),
+    ("humidity", parse_humidity_pct),
+    ("light_level", parse_light),
+    ("wind_angle", parse_wind_angle),
+    ("wind_speed", parse_wind_strength),
+    ("wind_gust", parse_gust_strength),
+    ("pressure", parse_pressure_mbar),
+    ("noise", parse_noise_db),
+    ("co2", parse_co2_ppm),
+)
+
+
+def _readings(device_type: DeviceType, status: str) -> dict[str, float]:
+    if device_type not in READING_TYPES:
+        return {}
+    values = ((name, parse(status)) for name, parse in _READINGS)
+    return {name: value for name, value in values if value is not None}
+
+
+def _alarm_reason(value: Any) -> str | None:
+    text = _text(value).strip()
+    return None if text in ("", "0", "1") else text
+
+
 def _active(row: Mapping[str, Any]) -> bool | None:
     """Whether ``status_ex`` is non-zero; ``None`` when the row has none."""
     raw = row.get("status_ex")
@@ -335,6 +363,9 @@ def _parse_device(row: Mapping[str, Any]) -> Device | None:
         raw=row,
         active=_active(row),
         version=_text(row.get("ver")) or None,
+        readings=_readings(device_type, status),
+        alarm_reason=_alarm_reason(alarm_status),
+        raw_status=status,
     )
 
 
