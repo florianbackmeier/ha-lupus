@@ -1,5 +1,6 @@
 """Numbers: the auto-off delay and the settings of shutters, thermostats and meters."""
 
+from functools import partial
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -111,14 +112,14 @@ async def async_setup_entry(
     """Add numbers as devices and their values show up."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type in AUTO_OFF_TYPES:
-            yield "auto_off", AutoOff(coordinator, device_id)
+            yield "auto_off", partial(AutoOff, coordinator, device_id)
         for description in NUMBERS:
             if device.type in description.types and description.value(device) is not None:
                 yield (
                     description.key,
-                    DeviceNumberEntity(coordinator, device_id, description),
+                    partial(DeviceNumberEntity, coordinator, device_id, description),
                 )
 
     async_add_device_entities(entry, async_add_entities, build)
@@ -145,8 +146,12 @@ class AutoOff(LupusEntity, RestoreNumber):
         await super().async_added_to_hass()
         if (last := await self.async_get_last_number_data()) is not None:
             if last.native_value is not None:
-                self._minutes = int(last.native_value)
+                self._minutes = min(max(int(last.native_value), 0), AUTO_OFF_MAX_MINUTES)
         self._publish()
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Forget the delay: a removed number must not keep switching devices off."""
+        self.coordinator.config_entry.runtime_data.auto_off.pop(self._device_id or "", None)
 
     def _publish(self) -> None:
         self.coordinator.config_entry.runtime_data.auto_off[self._device_id or ""] = (
@@ -189,6 +194,7 @@ class DeviceNumberEntity(LupusEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the value; shutter times are written together."""
+        await self.async_require_admin()
         device = self.device
         panel = self.coordinator.panel
         device_id = self._device_id or ""

@@ -6,6 +6,7 @@ from datetime import timedelta
 from enum import StrEnum
 
 import probatio
+from homeassistant.components.switch import SwitchDeviceClass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -120,6 +121,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN,
         LupusService.TURN_ON_FOR,
         entity_domain="switch",
+        entity_device_classes=[SwitchDeviceClass.OUTLET],
         schema=TURN_ON_FOR_SCHEMA,
         func="async_turn_on_for",
     )

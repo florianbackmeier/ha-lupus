@@ -1,5 +1,6 @@
 """Diagnostics with redaction: no credentials, names, camera URLs or the system form."""
 
+import re
 from dataclasses import asdict, fields
 from typing import Any
 
@@ -47,6 +48,14 @@ def _clean(value: Any, redactor: Redactor) -> Any:
     return redactor.redact(value) if isinstance(value, str) else value
 
 
+_TEMPLATE = re.compile(r"\{[A-Z0-9_]+\}")
+
+
+def _template(action: str) -> str:
+    # Panels send message templates; anything else could hold a user's own words.
+    return action if _TEMPLATE.fullmatch(action) else REDACTED
+
+
 def _device(device: Device, redactor: Redactor) -> dict[str, Any]:
     # Not asdict(): it cannot copy the read-only ``raw`` mapping.
     record = {
@@ -64,7 +73,7 @@ def _device(device: Device, redactor: Redactor) -> dict[str, Any]:
         if device.last_log is None
         else {
             "category": device.last_log.category.value,
-            "action": device.last_log.action,
+            "action": _template(device.last_log.action),
             "area": device.last_log.area,
             "zone": device.last_log.zone,
         }
@@ -131,7 +140,10 @@ async def async_get_config_entry_diagnostics(
             "fast": _coordinator(data.fast),
             "slow": _coordinator(data.slow),
         },
-        "pending": [f"{subject}/{attribute}" for subject, attribute in panel.pending],
+        "pending": [
+            f"{placeholders.get(subject, subject)}/{attribute}"
+            for subject, attribute in panel.pending
+        ],
     }
 
 

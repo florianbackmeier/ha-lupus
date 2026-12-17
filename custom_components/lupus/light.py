@@ -1,6 +1,7 @@
 """Lights: dimmers (type 66) and Hue lights (type 74)."""
 
-from collections.abc import Iterable
+from functools import partial
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.components.light import (
@@ -34,9 +35,9 @@ async def async_setup_entry(
     """Add a light for every dimmer and Hue device."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type in (DeviceType.DIMMER, DeviceType.HUE):
-            yield "light", Light(coordinator, device_id)
+            yield "light", partial(Light, coordinator, device_id)
 
     async_add_device_entities(entry, async_add_entities, build)
 
@@ -63,13 +64,17 @@ class Light(LupusEntity, LightEntity):
         self._is_hue = coordinator.data.devices[device_id].type is DeviceType.HUE
 
     @property
+    def _has_level(self) -> bool:
+        # HA reads capabilities before availability, so a vanished device must not raise.
+        device = self.coordinator.data.devices.get(self._device_id or "")
+        return device is not None and device.level is not None
+
+    @property
     def supported_color_modes(self) -> set[ColorMode]:
         """Hue: colour and temperature; dimmer: brightness when the panel reports a level."""
         if self._is_hue:
             return {ColorMode.HS, ColorMode.COLOR_TEMP}
-        if self.device.level is not None:
-            return {ColorMode.BRIGHTNESS}
-        return {ColorMode.ONOFF}
+        return {ColorMode.BRIGHTNESS if self._has_level else ColorMode.ONOFF}
 
     @property
     def color_mode(self) -> ColorMode:
@@ -81,12 +86,11 @@ class Light(LupusEntity, LightEntity):
                 return ColorMode.COLOR_TEMP
             if panel.effective((key, "color"), None) is not None:
                 return ColorMode.HS
-            if self.device.color_mode == "color_temp":
+            device = self.coordinator.data.devices.get(key)
+            if device is not None and device.color_mode == "color_temp":
                 return ColorMode.COLOR_TEMP
             return ColorMode.HS
-        if self.device.level is not None:
-            return ColorMode.BRIGHTNESS
-        return ColorMode.ONOFF
+        return ColorMode.BRIGHTNESS if self._has_level else ColorMode.ONOFF
 
     @property
     def is_on(self) -> bool | None:

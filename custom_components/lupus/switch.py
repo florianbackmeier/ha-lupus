@@ -1,5 +1,6 @@
 """Switches: outlets (types 24, 48, 53) and the settings a panel device has."""
 
+from functools import partial
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -74,16 +75,16 @@ async def async_setup_entry(
     """Add outlets and device settings as devices show up."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type in OUTLET_TYPES:
-            yield "outlet", Outlet(coordinator, device_id)
+            yield "outlet", partial(Outlet, coordinator, device_id)
         for description in SETTINGS:
             if (
                 description.types is None or device.type in description.types
             ) and description.value(device) is not None:
                 yield (
                     description.key,
-                    SettingSwitch(coordinator, device_id, description),
+                    partial(SettingSwitch, coordinator, device_id, description),
                 )
 
     async_add_device_entities(entry, async_add_entities, build)
@@ -155,6 +156,7 @@ class SettingSwitch(LupusEntity, SwitchEntity):
         return self.entity_description.value(self.device)
 
     async def _write(self, value: bool) -> None:
+        await self.async_require_admin()
         await self.async_command(
             self.coordinator.panel.async_set_device_config(
                 self._device_id or "", {self.entity_description.setting: value}

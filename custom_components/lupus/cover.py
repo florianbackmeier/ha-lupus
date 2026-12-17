@@ -1,6 +1,7 @@
 """Cover: shutter relays (type 76)."""
 
-from collections.abc import Iterable
+from functools import partial
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.components.cover import (
@@ -29,9 +30,9 @@ async def async_setup_entry(
     """Add a cover for every shutter relay."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type is DeviceType.SHUTTER:
-            yield "shutter", Shutter(coordinator, device_id)
+            yield "shutter", partial(Shutter, coordinator, device_id)
 
     async_add_device_entities(entry, async_add_entities, build)
 

@@ -5,6 +5,15 @@ import hmac
 import secrets
 import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+
+from .const import CONF_CODE, DOMAIN
+
+if TYPE_CHECKING:
+    from . import LupusConfigEntry
 
 _ITERATIONS = 200_000
 
@@ -59,3 +68,24 @@ class CodeLock:
         """Record a correct code."""
         self.failures = 0
         self.locked_until = 0.0
+
+
+async def async_check_code(
+    hass: HomeAssistant, entry: "LupusConfigEntry", code: str | None
+) -> None:
+    """Refuse the action unless the stored alarm code (D-7) matches; no code stored: allow."""
+    stored = entry.options.get(CONF_CODE)
+    if not stored:
+        return
+    lock = entry.runtime_data.code_lock
+    if lock.locked:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="code_locked"
+        )
+    # PBKDF2 is deliberately slow; keep it off the event loop.
+    if not await hass.async_add_executor_job(verify_code, code, stored):
+        lock.failed()
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="invalid_code"
+        )
+    lock.succeeded()

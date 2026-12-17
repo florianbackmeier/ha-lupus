@@ -17,7 +17,7 @@ from custom_components.lupus.code import hash_code
 from lupus.testing import FakePanel
 
 from .conftest import PASSWORD, USERNAME
-from .helpers import FULL, load, read_all_forms, set_sensors
+from .helpers import FULL, load, log_rows, read_all_forms, registry_entry, set_sensors
 
 CAMERA_URL = "http://camuser:camsecret@192.0.2.55:8080/video.cgi?pw=camsecret"
 CAMERA_NAME = "Garden camera"
@@ -362,3 +362,61 @@ async def test_value_scanning_covers_the_status_text(
     planted_record = next(r for r in records if "tel1" in r["raw"])
 
     assert STATUS_IP not in str(planted_record["status"])
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        pytest.param("{LOG_MSG_DEVICE_LB}", "{LOG_MSG_DEVICE_LB}", id="template-kept"),
+        pytest.param("{WEB_MSG_ARMED_AWAY}", "{WEB_MSG_ARMED_AWAY}", id="template-2"),
+        pytest.param("Alice opened the door", REDACTED, id="free-text"),
+        pytest.param("{LOG_MSG} Alice", REDACTED, id="template-plus-text"),
+        pytest.param("{log_msg_lower}", REDACTED, id="lower-case-braces"),
+        pytest.param("+4915112345678", REDACTED, id="phone-number"),
+    ],
+)
+async def test_the_last_log_action_is_kept_only_as_a_message_template(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    action: str,
+    expected: str,
+) -> None:
+    fake_panel.set_response("logsGet", log_rows(("2026-01-01 10:00:00", "m", action)))
+    await load(hass, mock_config_entry)
+    await read_all_forms(hass, mock_config_entry)
+
+    devices = device_records(await diagnostic_devices(hass, mock_config_entry))
+
+    actions = [d["last_log"]["action"] for d in devices if d.get("last_log")]
+    assert actions
+    assert set(actions) == {expected}
+
+
+async def test_pending_requests_use_the_device_placeholder_not_the_raw_id(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    """The panel accepts both writes but never applies them, so both stay pending."""
+    await load(hass, mock_config_entry)
+    await read_all_forms(hass, mock_config_entry)
+    fake_panel.write_result(1, times=2)
+    outlet = registry_entry(hass, mock_config_entry, "switch", None, "syn-15")
+    area = registry_entry(hass, mock_config_entry, "alarm_control_panel", "area_1")
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": outlet.entity_id}, blocking=True
+    )
+    await hass.services.async_call(
+        "alarm_control_panel",
+        "alarm_arm_away",
+        {"entity_id": area.entity_id},
+        blocking=True,
+    )
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, mock_config_entry)
+
+    pending = diagnostics["pending"]
+    others = [item for item in pending if item != "area:1/mode"]
+    assert "area:1/mode" in pending
+    assert len(others) == 1
+    assert re.fullmatch(r"dev-\d+/is_on", others[0])
+    assert "syn-15" not in json.dumps(diagnostics)

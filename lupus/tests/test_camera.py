@@ -101,6 +101,34 @@ def test_passthru_path_rejects_unsafe_or_hostless_urls(url: str) -> None:
         passthru_path(camera(url))
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("http://cam.example/a&b.cgi", id="ampersand-in-path"),
+        pytest.param("http://cam.example/a=b.cgi", id="equals-in-path"),
+        pytest.param("http://cam.example/v.cgi?cam=2", id="query-cam"),
+        pytest.param("http://cam.example/v.cgi?CAM=2", id="query-cam-upper"),
+        pytest.param("http://cam.example/v.cgi?x=1&cmd=y", id="query-cmd-second"),
+        pytest.param("http://cam.example/v.cgi?Cmd=y&x=1", id="query-cmd-mixed-case"),
+        pytest.param("http://cam.example/v.cgi?cam", id="query-cam-without-value"),
+    ],
+)
+def test_passthru_path_rejects_path_delimiters_and_reserved_query_keys(
+    url: str,
+) -> None:
+    """The path goes into ``cmd=`` unencoded, so it may not carry delimiters, and the
+    camera's own query may not override the panel's ``cam`` and ``cmd``."""
+    with pytest.raises(LupusCameraError):
+        passthru_path(camera(url))
+
+
+def test_passthru_path_accepts_keys_that_only_contain_cam_or_cmd() -> None:
+    assert (
+        passthru_path(camera("http://cam.example/v.cgi?camera=1&cmdx=2&xcam=3"))
+        == "/action/passthru?cam=1&cmd=v.cgi&camera=1&cmdx=2&xcam=3"
+    )
+
+
 def test_camera_error_is_a_lupus_error() -> None:
     assert issubclass(LupusCameraError, LupusError)
 
@@ -191,8 +219,11 @@ class TestClientStream:
             host = f"127.0.0.1:{sock.getsockname()[1]}"
         client = make_client(host)
 
-        with pytest.raises(LupusConnectionError):
+        with pytest.raises(LupusConnectionError) as error:
             await drain(client.stream(PATH))
+
+        # The aiohttp error text may carry the host; it is not chained.
+        assert error.value.__cause__ is None
 
     async def test_a_stalled_stream_hits_the_per_read_timeout(
         self, start_server: ServerStarter, make_client: ClientFactory
@@ -355,6 +386,17 @@ class TestStill:
         await panel.async_camera_still(1)
 
         assert len(fake.passthru_log) == 2
+
+    async def test_stills_of_different_slots_never_overlap(
+        self, build: Builder
+    ) -> None:
+        fake, panel = await build(fake_args={"camera_endless": True})
+
+        await asyncio.gather(panel.async_camera_still(1), panel.async_camera_still(2))
+
+        assert [r.form["cam"] for r in fake.passthru_log] == ["1", "2"]
+        assert fake.max_open_streams == 1
+        assert await settled(fake) == 0
 
     async def test_slots_are_cached_separately(self, build: Builder) -> None:
         fake, panel = await build()
