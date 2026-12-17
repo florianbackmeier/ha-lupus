@@ -1,13 +1,19 @@
 {
   "domain": "lupus",
   "name": "Lupus Electronics XT",
-  "codeowners": ["@florianbackmeier"],
+  "codeowners": [
+    "@florianbackmeier"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/florianbackmeier/ha-lupus",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/florianbackmeier/ha-lupus/issues",
-  "loggers": ["lupus"],
-  "requirements": [],
+  "loggers": [
+    "lupus"
+  ],
+  "requirements": [
+    "lupus @ https://github.com/florianbackmeier/ha-lupus/archive/9a7581aedd35ac2be8a607495824a5fbe532242b.zip#subdirectory=lupus"
+  ],
   "version": "0.0.1"
 }
