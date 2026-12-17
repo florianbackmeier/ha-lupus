@@ -89,3 +89,5 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Camera: the second connection while polling (API reference §8 item 12), real stream behaviour.
 - Detectors: re-learned device keeps its id; exit-delay `arming`; motion while disarmed; type 14 smoke vs heat; type 21; `alarm_reason` value set.
 - Log tokens for arm, disarm, tamper, power and contact; IR `upicrows` shape; meter factor range; keypad enum values.
+
+- Phase 5 slice C done: quality_scale.yaml updated (Gold/Platinum done; discovery rules exempt, D-19). Open: docs-* rules (slice D), dependency-transparency (Phase 6).
