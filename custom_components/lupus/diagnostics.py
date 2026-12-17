@@ -52,10 +52,13 @@ def _device(device: Device, redactor: Redactor) -> dict[str, Any]:
     record = {
         field.name: _clean(getattr(device, field.name), redactor)
         for field in fields(device)
-        if field.name not in ("raw", "type", "readings", "last_log")
+        if field.name not in ("raw", "type", "readings", "last_log", "ir_modes", "responses")
     }
     # Readings are numbers; the log row's text embeds names, so only its shape is kept.
     record["readings"] = dict(device.readings)
+    # The labels of IR modes are the owner's own words; only their numbers are kept.
+    record["ir_modes"] = sorted(device.ir_modes)
+    record["responses"] = dict(device.responses)
     record["last_log"] = (
         None
         if device.last_log is None

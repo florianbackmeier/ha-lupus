@@ -2,17 +2,22 @@
 
 import time
 from collections import deque
+from datetime import timedelta
 from enum import StrEnum
 
 import probatio
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import (
+    async_register_admin_service,
+    async_register_platform_entity_service,
+)
 from lupus import LupusError, SmsProvider
 from lupus.commands import validate_sms_number, validate_sms_text
 
-from .const import DOMAIN
+from .const import AUTO_OFF_MAX_MINUTES, DOMAIN
 
 # D-25: an SMS costs money and reaches people. One per 10 s and five per hour, per entry.
 SMS_COOLDOWN = 10.0
@@ -24,6 +29,7 @@ class LupusService(StrEnum):
     """Action names."""
 
     SEND_SMS = "send_sms"
+    TURN_ON_FOR = "turn_on_for"
 
 
 class LupusServiceArgument(StrEnum):
@@ -33,6 +39,7 @@ class LupusServiceArgument(StrEnum):
     NUMBER = "number"
     MESSAGE = "message"
     PROVIDER = "provider"
+    DURATION = "duration"
 
 
 SEND_SMS_SCHEMA = probatio.Schema(
@@ -45,6 +52,13 @@ SEND_SMS_SCHEMA = probatio.Schema(
         ),
     }
 )
+
+TURN_ON_FOR_SCHEMA = cv.make_entity_service_schema({
+    probatio.Required(LupusServiceArgument.DURATION): probatio.All(
+        cv.time_period,
+        probatio.Range(min=timedelta(seconds=1), max=timedelta(minutes=AUTO_OFF_MAX_MINUTES)),
+    )
+})
 
 
 def _refuse(key: str) -> ServiceValidationError:
@@ -100,4 +114,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_send_sms,
         SEND_SMS_SCHEMA,
         SupportsResponse.OPTIONAL,
+    )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        LupusService.TURN_ON_FOR,
+        entity_domain="switch",
+        schema=TURN_ON_FOR_SCHEMA,
+        func="async_turn_on_for",
     )

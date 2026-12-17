@@ -52,6 +52,14 @@ _METERS = frozenset({DeviceType.POWER_SWITCH_METER, DeviceType.ELECTRIC_METER})
 
 DEVICE_VALUES = (
     DeviceValue(
+        key="valve_position",
+        translation_key="valve_position",
+        types=frozenset({DeviceType.THERMOSTAT}),
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value=lambda device: device.valve_pct,
+    ),
+    DeviceValue(
         key="temperature",
         translation_key="temperature",
         types=_CLIMATE,

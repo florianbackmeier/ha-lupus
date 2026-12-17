@@ -31,8 +31,15 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS: list[Platform] = [
     Platform.ALARM_CONTROL_PANEL,
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CLIMATE,
+    Platform.COVER,
     Platform.EVENT,
+    Platform.LIGHT,
+    Platform.LOCK,
+    Platform.NUMBER,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 
@@ -46,6 +53,8 @@ class LupusData:
     slow: LupusSlowCoordinator
     code_lock: CodeLock = field(default_factory=CodeLock)
     unsupported_types: set[int] = field(default_factory=set)
+    # Minutes per device, set by the auto-off number and used by the next switch-on.
+    auto_off: dict[str, int] = field(default_factory=dict)
 
 
 type LupusConfigEntry = ConfigEntry[LupusData]
@@ -97,6 +106,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     # Coordinators only poll while listened to, and every slow-cycle entity can be
     # disabled (the log event is by default).
     entry.async_on_unload(slow.async_add_listener(lambda: None))
+    # Forms and logs read by the slow cycle change entities of the fast one.
+    entry.async_on_unload(slow.async_add_listener(fast.push))
 
     _update_code_issue(hass, entry)
     _update_unsupported_issues(hass, entry)
