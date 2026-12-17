@@ -26,8 +26,8 @@ async def async_setup_entry(
     def add_devices() -> None:
         new = [
             SignalStrength(coordinator, device_id)
-            for device_id in coordinator.data.devices
-            if device_id not in known
+            for device_id, device in coordinator.data.devices.items()
+            if device_id not in known and bool(device.rssi)
         ]
         known.update(sensor._device_id for sensor in new if sensor._device_id)
         async_add_entities(new)

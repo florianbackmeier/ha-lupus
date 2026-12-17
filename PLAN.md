@@ -300,6 +300,7 @@ Slices:
 **Goal:** parity with ioBroker, every row in device-mapping §1–§7.
 
 Slices (reorder after Phase 0 shows what the owner has), each as a device-type slice (see the orchestrator):
+0. Read-only leftovers from Phase 3 (D-27): sensors for types 20, 54, 78 and the meter sensors of 50; §7 unknown types (`raw_status` sensor + repair issue); per-device `activity` event; `alarm_reason` sensor; trust-on-first-use certificate pinning (library `Fingerprint`).
 1. Switch 24/48/53 + power/energy (48) + `auto_off` number + entity service `turn_on_for`
    (registered in `async_setup` via `async_register_platform_entity_service`).
 2. Light: 66 (dimmer or on/off), 74 (Hue HS + colour temperature + level).

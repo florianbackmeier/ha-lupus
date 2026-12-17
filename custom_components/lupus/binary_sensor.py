@@ -11,6 +11,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.typing import UNDEFINED
 from lupus.models import Device, DeviceType, PanelStatus
 
 from . import LupusConfigEntry
@@ -116,6 +117,14 @@ DETECTOR_CLASSES: dict[DeviceType, BinarySensorDeviceClass] = {
     DeviceType.PANIC_BUTTON: BinarySensorDeviceClass.SAFETY,
     DeviceType.MOTION: BinarySensorDeviceClass.MOTION,
     DeviceType.SMOKE: BinarySensorDeviceClass.SMOKE,
+    DeviceType.SMOKE_HEAT_V2: BinarySensorDeviceClass.SMOKE,
+    DeviceType.GLASS_BREAK: BinarySensorDeviceClass.SAFETY,
+    DeviceType.GLASS_BREAK_V2: BinarySensorDeviceClass.SAFETY,
+    DeviceType.MEDICAL_ALARM: BinarySensorDeviceClass.SAFETY,
+    DeviceType.STATUS_INDICATOR: BinarySensorDeviceClass.SAFETY,
+    DeviceType.SIREN_INDOOR: BinarySensorDeviceClass.SAFETY,
+    DeviceType.SIREN: BinarySensorDeviceClass.SAFETY,
+    DeviceType.SIREN_OUTDOOR: BinarySensorDeviceClass.SAFETY,
     DeviceType.GAS: BinarySensorDeviceClass.GAS,
     DeviceType.CARBON_MONOXIDE: BinarySensorDeviceClass.CO,
     DeviceType.HEAT: BinarySensorDeviceClass.HEAT,
@@ -123,16 +132,25 @@ DETECTOR_CLASSES: dict[DeviceType, BinarySensorDeviceClass] = {
 }
 
 
-def _status_ex(device: Device) -> bool | None:
-    raw = device.raw.get("status_ex")
-    return None if raw is None else str(raw) not in ("0", "")
+# Sirens and indicators are not what a user watches, so they stay diagnostic.
+DIAGNOSTIC_DETECTORS = frozenset(
+    {
+        DeviceType.STATUS_INDICATOR,
+        DeviceType.SIREN_INDOOR,
+        DeviceType.SIREN,
+        DeviceType.SIREN_OUTDOOR,
+    }
+)
+GLASS_BREAK_TYPES = frozenset({DeviceType.GLASS_BREAK, DeviceType.GLASS_BREAK_V2})
+# Devices whose only binary sensor is their alarm.
+ALARM_ONLY_TYPES = frozenset({DeviceType.REPEATER, DeviceType.SMART_SWITCH})
 
 
 def detector_on(device: Device) -> bool | None:
     """Door contacts report their position; other detectors their alarm."""
     if device.type is DeviceType.DOOR_CONTACT:
-        return _status_ex(device)
-    return device.alarm if device.alarm is not None else _status_ex(device)
+        return device.active
+    return device.alarm if device.alarm is not None else device.active
 
 
 async def async_setup_entry(
@@ -150,12 +168,16 @@ async def async_setup_entry(
         new: list[BinarySensorEntity] = []
         for device_id, device in coordinator.data.devices.items():
             if (device_id, "detector") not in known and (
-                device.type in DETECTOR_CLASSES
+                device.type in DETECTOR_CLASSES or device.type in ALARM_ONLY_TYPES
             ):
                 known.add((device_id, "detector"))
-                new.append(DetectorSensor(coordinator, device_id))
-                if device.type is DeviceType.DOOR_CONTACT:
-                    new.append(DoorAlarmSensor(coordinator, device_id))
+                if device.type in DETECTOR_CLASSES:
+                    new.append(DetectorSensor(coordinator, device_id))
+                if (
+                    device.type is DeviceType.DOOR_CONTACT
+                    or device.type in ALARM_ONLY_TYPES
+                ):
+                    new.append(AlarmSensor(coordinator, device_id))
             for description in DEVICE_FLAGS:
                 field = FIELD_BY_FLAG[description.key]
                 if (
@@ -215,8 +237,15 @@ class DetectorSensor(LupusEntity, BinarySensorEntity):
 
     def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
         """Create the sensor; it takes the device name."""
-        super().__init__(coordinator, device_id, "detector")
         device = coordinator.data.devices[device_id]
+        if device.type in GLASS_BREAK_TYPES:
+            super().__init__(coordinator, device_id, "glass_break")
+            self._attr_translation_key = "glass_break"
+            self._attr_name = UNDEFINED
+        else:
+            super().__init__(coordinator, device_id, "detector")
+        if device.type in DIAGNOSTIC_DETECTORS:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = DETECTOR_CLASSES[device.type]
 
     @property
@@ -225,8 +254,8 @@ class DetectorSensor(LupusEntity, BinarySensorEntity):
         return detector_on(self.device)
 
 
-class DoorAlarmSensor(LupusEntity, BinarySensorEntity):
-    """The alarm state of a door contact."""
+class AlarmSensor(LupusEntity, BinarySensorEntity):
+    """The alarm state of a door contact, repeater or smart switch."""
 
     _attr_translation_key = "alarm"
     _attr_device_class = BinarySensorDeviceClass.SAFETY
@@ -234,6 +263,8 @@ class DoorAlarmSensor(LupusEntity, BinarySensorEntity):
     def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
         """Create the sensor."""
         super().__init__(coordinator, device_id, "alarm")
+        if coordinator.data.devices[device_id].type is DeviceType.REPEATER:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def is_on(self) -> bool | None:

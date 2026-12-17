@@ -22,6 +22,7 @@ from lupus import LupusConnectionError, LupusPanel
 from lupus.testing import FakePanel
 
 from .conftest import DOMAIN
+from .helpers import load, panel_cond, state_of, tick
 
 
 class ProbeEntity(LupusEntity):
@@ -97,4 +98,33 @@ async def test_has_entity_name_and_availability(
     assert fast.last_update_success is False
     assert entity.available is False
 
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize("rssi", [0, "0"])
+@pytest.mark.parametrize(
+    ("domain", "key"),
+    [
+        pytest.param("alarm_control_panel", "area_1", id="alarm-panel"),
+        pytest.param("binary_sensor", "door_contacts", id="door-contacts"),
+        pytest.param("binary_sensor", "tamper", id="tamper"),
+    ],
+)
+async def test_panel_availability_ignores_the_unverified_rssi_flag(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    domain: str,
+    key: str,
+    rssi: int | str,
+) -> None:
+    """D-27: ``rssi`` 0 on the panel status must not make panel entities unavailable."""
+    fake_panel.set_response("panelCondGet", panel_cond(rssi=rssi))
+    await load(hass, mock_config_entry)
+    first = state_of(hass, mock_config_entry, domain, key)
+    await tick(hass, freezer)
+
+    assert first != "unavailable"
+    assert state_of(hass, mock_config_entry, domain, key) != "unavailable"
     await hass.config_entries.async_unload(mock_config_entry.entry_id)

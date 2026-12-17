@@ -1,18 +1,23 @@
 """Config flow tests, driven through hass.config_entries.flow."""
 
+import hashlib
 import importlib.resources
 import json
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.selector import TextSelector
 from pytest_homeassistant.common import MockConfigEntry
 
+import custom_components.lupus as lupus_init
+from custom_components.lupus.code import verify_code
 from lupus import (
     LupusAuthenticationError,
     LupusConnectionError,
@@ -70,6 +75,17 @@ def suggested(result: Any) -> dict[str, Any]:
         for key in result["data_schema"].schema
         if key.description and "suggested_value" in key.description
     }
+
+
+def selector_of(result: Any, name: str) -> Any:
+    """The selector a form field is validated with."""
+    return next(
+        value for key, value in result["data_schema"].schema.items() if str(key) == name
+    )
+
+
+def logged(panel: FakePanel) -> list[tuple[str, str]]:
+    return [(r.method, r.endpoint.rsplit("/", 1)[-1]) for r in panel.request_log]
 
 
 async def start_flow(hass: HomeAssistant) -> str:
@@ -215,6 +231,7 @@ async def test_ssl_options_reach_the_client(
         ) as get_session,
     ):
         client_cls.return_value.get_json = AsyncMock(side_effect=reachable_get_json)
+        client_cls.return_value.logout = AsyncMock()
         result = await hass.config_entries.flow.async_configure(flow_id, submitted)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -262,7 +279,7 @@ async def test_duplicate_host_aborts(
 
 
 async def test_user_step_defaults(hass: HomeAssistant) -> None:
-    """ssl and verify_ssl default to False; host, username, password are required."""
+    """ssl defaults to on, verify_ssl to off (panels are self-signed); both required."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -275,7 +292,240 @@ async def test_user_step_defaults(hass: HomeAssistant) -> None:
         for key in schema.schema
         if str(key) in ("ssl", "verify_ssl")
     }
-    assert defaults == {"ssl": False, "verify_ssl": False}
+    assert defaults == {"ssl": True, "verify_ssl": False}
+
+
+async def test_user_step_password_is_a_password_selector(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    selector = selector_of(result, "password")
+
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == "password"
+
+
+@pytest.mark.parametrize(
+    ("submitted", "ssl", "stored"),
+    [
+        pytest.param("http://Panel.Example/", False, "panel.example", id="http-scheme"),
+        pytest.param("HTTPS://panel.example", True, "panel.example", id="https-scheme"),
+        pytest.param(" panel.example/ ", False, "panel.example", id="slash-space"),
+        pytest.param("panel.example:80", False, "panel.example", id="port-80-http"),
+        pytest.param("panel.example:80", True, "panel.example:80", id="port-80-https"),
+        pytest.param("panel.example:443", True, "panel.example", id="port-443-https"),
+        pytest.param("panel.example:443", False, "panel.example", id="port-443-http"),
+        pytest.param(
+            "panel.example:8080", False, "panel.example:8080", id="other-port"
+        ),
+        pytest.param("192.168.1.5:80", False, "192.168.1.5", id="ipv4-port-80"),
+    ],
+)
+async def test_host_is_normalised_before_probe_and_storage(
+    hass: HomeAssistant,
+    mock_setup_entry: AsyncMock,
+    submitted: str,
+    ssl: bool,
+    stored: str,
+) -> None:
+    flow_id = await start_flow(hass)
+
+    with patch("custom_components.lupus.config_flow.LupusClient") as client_cls:
+        client_cls.return_value.get_json = AsyncMock(side_effect=reachable_get_json)
+        client_cls.return_value.logout = AsyncMock()
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, entry_data(submitted) | {"ssl": ssl}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["host"] == stored
+    assert client_cls.call_args.args[1] == stored
+
+
+@pytest.mark.parametrize(
+    "submitted",
+    [
+        pytest.param("panel.example/admin", id="path"),
+        pytest.param("user@panel.example", id="at-sign"),
+        pytest.param("panel.example?x=1", id="query"),
+        pytest.param("panel.example#frag", id="fragment"),
+        pytest.param("pan el.example", id="inner-space"),
+        pytest.param("   ", id="blank"),
+        pytest.param("http://", id="scheme-only"),
+        pytest.param("/", id="slash-only"),
+    ],
+)
+async def test_invalid_host_is_rejected_before_any_request(
+    hass: HomeAssistant, mock_setup_entry: AsyncMock, submitted: str
+) -> None:
+    flow_id = await start_flow(hass)
+
+    with patch(GET_JSON, new=AsyncMock(side_effect=reachable_get_json)) as get_json:
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, entry_data(submitted)
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert list((result["errors"] or {}).values()) == ["invalid_host"]
+    get_json.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("stored_host", "submitted_host"),
+    [
+        pytest.param("192.168.1.5", "192.168.1.5:80", id="default-port"),
+        pytest.param("panel.example", "http://panel.example/", id="scheme"),
+        pytest.param("panel.example:8080", "HTTP://Panel.Example:8080/", id="mixed"),
+    ],
+)
+async def test_same_panel_under_another_spelling_aborts(
+    hass: HomeAssistant,
+    mock_setup_entry: AsyncMock,
+    stored_host: str,
+    submitted_host: str,
+) -> None:
+    make_entry(stored_host).add_to_hass(hass)
+    flow_id = await start_flow(hass)
+
+    with patch(GET_JSON, new=AsyncMock(side_effect=reachable_get_json)):
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, entry_data(submitted_host)
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize(
+    "stored_ids",
+    [
+        pytest.param(("dev-3", "x-1"), id="overlap"),
+        pytest.param(("dev-1", "dev-2", "dev-3"), id="equal"),
+    ],
+)
+async def test_the_same_devices_under_another_host_abort_as_duplicate(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    user_input: dict[str, str | bool],
+    mock_setup_entry: AsyncMock,
+    stored_ids: tuple[str, ...],
+) -> None:
+    make_entry("other-host.example", device_ids=stored_ids).add_to_hass(hass)
+    flow_id = await start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(flow_id, user_input)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize(
+    "stored_ids",
+    [
+        pytest.param(("other-1",), id="disjoint"),
+        pytest.param((), id="stored-empty"),
+    ],
+)
+async def test_other_devices_under_another_host_are_a_new_panel(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    user_input: dict[str, str | bool],
+    mock_setup_entry: AsyncMock,
+    stored_ids: tuple[str, ...],
+) -> None:
+    make_entry("other-host.example", device_ids=stored_ids).add_to_hass(hass)
+    flow_id = await start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(flow_id, user_input)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_a_probe_without_devices_never_counts_as_duplicate(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    user_input: dict[str, str | bool],
+    mock_setup_entry: AsyncMock,
+) -> None:
+    make_entry("other-host.example", device_ids=("dev-1",)).add_to_hass(hass)
+    fake_panel.set_response("deviceListGet", {"senrows": [], "unixtime": 0})
+    fake_panel.set_response("deviceListPSSGet", {"pssrows": []})
+    flow_id = await start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(flow_id, user_input)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["device_ids"] == []
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        pytest.param(False, id="success"),
+        pytest.param(True, id="failure"),
+    ],
+)
+class TestProbesLogOut:
+    """Every probe ends with exactly one logout, and nothing overlaps."""
+
+    @staticmethod
+    def check(panel: FakePanel) -> None:
+        assert logged(panel)[-1] == ("GET", "logout")
+        assert logged(panel).count(("GET", "logout")) == 1
+        assert panel.max_concurrent == 1
+
+    async def test_user(
+        self,
+        hass: HomeAssistant,
+        fake_panel: FakePanel,
+        user_input: dict[str, str | bool],
+        mock_setup_entry: AsyncMock,
+        fault: bool,
+    ) -> None:
+        flow_id = await start_flow(hass)
+        fake_panel.fail_endpoint("panelCondGet", 500, times=int(fault))
+
+        await hass.config_entries.flow.async_configure(flow_id, user_input)
+
+        self.check(fake_panel)
+
+    async def test_reauth(
+        self,
+        hass: HomeAssistant,
+        fake_panel: FakePanel,
+        mock_setup_entry: AsyncMock,
+        fault: bool,
+    ) -> None:
+        entry = make_entry(fake_panel.host, WRONG_PASSWORD)
+        entry.add_to_hass(hass)
+        result = await entry.start_reauth_flow(hass)
+        fake_panel.fail_endpoint("panelCondGet", 500, times=int(fault))
+
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": PASSWORD}
+        )
+
+        self.check(fake_panel)
+
+    async def test_reconfigure(
+        self,
+        hass: HomeAssistant,
+        fake_panel: FakePanel,
+        mock_setup_entry: AsyncMock,
+        fault: bool,
+    ) -> None:
+        entry = make_entry("stale.invalid:1")
+        entry.add_to_hass(hass)
+        result = await entry.start_reconfigure_flow(hass)
+        fake_panel.fail_endpoint("panelCondGet", 500, times=int(fault))
+
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], entry_data(fake_panel.host)
+        )
+
+        self.check(fake_panel)
 
 
 async def test_reauth_form_asks_only_for_the_password(
@@ -407,7 +657,7 @@ async def test_reauth_wrong_panel_keeps_the_password(
     assert entry.data["password"] == WRONG_PASSWORD
 
 
-async def test_reconfigure_form_is_prefilled(
+async def test_reconfigure_form_never_suggests_the_stored_password(
     hass: HomeAssistant, fake_panel: FakePanel
 ) -> None:
     entry = make_entry("stale.invalid:1")
@@ -420,10 +670,103 @@ async def test_reconfigure_form_is_prefilled(
     assert suggested(result) == {
         "host": "stale.invalid:1",
         "username": USERNAME,
-        "password": PASSWORD,
         "ssl": False,
         "verify_ssl": False,
     }
+    assert PASSWORD not in json.dumps(suggested(result))
+    selector = selector_of(result, "password")
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == "password"
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        pytest.param({"password": ""}, id="empty"),
+        pytest.param({}, id="missing"),
+    ],
+)
+async def test_reconfigure_without_a_password_keeps_the_stored_one(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_setup_entry: AsyncMock,
+    password: dict[str, str],
+) -> None:
+    entry = make_entry("stale.invalid:1")
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    submitted = {
+        k: v for k, v in entry_data(fake_panel.host).items() if k != "password"
+    }
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], submitted | password
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["password"] == PASSWORD
+    assert entry.data["host"] == fake_panel.host
+
+
+async def test_reconfigure_with_a_new_password_verifies_and_stores_it(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_setup_entry: AsyncMock
+) -> None:
+    entry = make_entry("stale.invalid:1", password="old-password")
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], entry_data(fake_panel.host, PASSWORD)
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["password"] == PASSWORD
+    assert fake_panel.request_log
+
+
+async def test_reconfigure_with_a_wrong_new_password_keeps_the_stored_one(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_setup_entry: AsyncMock
+) -> None:
+    entry = make_entry("stale.invalid:1")
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], entry_data(fake_panel.host, WRONG_PASSWORD)
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert entry.data["password"] == PASSWORD
+    assert entry.data["host"] == "stale.invalid:1"
+
+
+@pytest.mark.parametrize(
+    "submitted",
+    [
+        pytest.param("panel.example/admin", id="path"),
+        pytest.param("user@panel.example", id="at-sign"),
+        pytest.param("   ", id="blank"),
+    ],
+)
+async def test_reconfigure_invalid_host_is_rejected_before_any_request(
+    hass: HomeAssistant, fake_panel: FakePanel, submitted: str
+) -> None:
+    entry = make_entry("stale.invalid:1")
+    entry.add_to_hass(hass)
+    before = dict(entry.data)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], entry_data(submitted)
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"host": "invalid_host"}
+    assert fake_panel.request_log == []
+    assert dict(entry.data) == before
 
 
 async def test_reconfigure_success(
@@ -518,6 +861,61 @@ async def test_reconfigure_host_used_by_another_entry_aborts(
     assert entry.data["host"] == "stale.invalid:1"
 
 
+async def loaded_entry(
+    hass: HomeAssistant, fake_panel: FakePanel, **kwargs: Any
+) -> MockConfigEntry:
+    entry = make_entry(fake_panel.host, **kwargs)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    return entry
+
+
+async def test_reauth_success_reloads_a_loaded_entry_exactly_once(
+    hass: HomeAssistant, fake_panel: FakePanel, caplog: pytest.LogCaptureFixture
+) -> None:
+    entry = await loaded_entry(hass, fake_panel)
+    result = await entry.start_reauth_flow(hass)
+
+    with patch(
+        "custom_components.lupus.async_setup_entry",
+        wraps=lupus_init.async_setup_entry,
+    ) as setups:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": PASSWORD}
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert result["reason"] == "reauth_successful"
+    assert setups.await_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+    assert "update listener" not in caplog.text
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_reconfigure_success_reloads_a_loaded_entry_exactly_once(
+    hass: HomeAssistant, fake_panel: FakePanel, caplog: pytest.LogCaptureFixture
+) -> None:
+    entry = await loaded_entry(hass, fake_panel)
+    result = await entry.start_reconfigure_flow(hass)
+
+    with patch(
+        "custom_components.lupus.async_setup_entry",
+        wraps=lupus_init.async_setup_entry,
+    ) as setups:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], entry_data(fake_panel.host) | {"verify_ssl": True}
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert result["reason"] == "reconfigure_successful"
+    assert setups.await_count == 1
+    assert entry.data["verify_ssl"] is True
+    assert "update listener" not in caplog.text
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 MODES = {
     "home1": "armed_home",
     "home2": "armed_night",
@@ -537,9 +935,25 @@ async def test_options_defaults(hass: HomeAssistant, fake_panel: FakePanel) -> N
     result = await open_options(hass, make_entry(fake_panel.host))
 
     assert {"home1", "home2", "home3"} <= set(schema_keys(result))
-    assert "code" in schema_keys(result)
+    assert {"code", "remove_code"} <= set(schema_keys(result))
     submitted = result["data_schema"]({})
     assert {k: submitted[k] for k in MODES} == MODES
+    assert submitted["remove_code"] is False
+    assert "code" not in submitted
+
+
+async def test_options_code_field_is_a_password_selector_and_never_prefilled(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    result = await open_options(
+        hass, make_entry(fake_panel.host, options=MODES | {"code": "salt$hash"})
+    )
+
+    selector = selector_of(result, "code")
+
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == "password"
+    assert "salt$hash" not in json.dumps(suggested(result))
 
 
 @pytest.mark.parametrize(
@@ -650,10 +1064,11 @@ async def test_options_invalid_code_rejected(
     [
         pytest.param({"code": ""}, id="empty"),
         pytest.param({}, id="missing"),
+        pytest.param({"remove_code": False}, id="remove-false"),
     ],
 )
-async def test_options_empty_or_missing_code_removes_it(
-    hass: HomeAssistant, fake_panel: FakePanel, submitted: dict[str, str]
+async def test_options_empty_or_missing_code_keeps_the_stored_hash(
+    hass: HomeAssistant, fake_panel: FakePanel, submitted: dict[str, Any]
 ) -> None:
     entry = make_entry(fake_panel.host, options=MODES | {"code": "stored"})
     result = await open_options(hass, entry)
@@ -663,7 +1078,76 @@ async def test_options_empty_or_missing_code_removes_it(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["code"] == "stored"
+    assert "remove_code" not in entry.options
+
+
+async def test_options_remove_code_removes_the_stored_hash(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    entry = make_entry(fake_panel.host, options=MODES | {"code": "stored"})
+    result = await open_options(hass, entry)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], MODES | {"remove_code": True}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
     assert "code" not in entry.options
+    assert "remove_code" not in entry.options
+    assert {k: entry.options[k] for k in MODES} == MODES
+
+
+async def test_options_new_code_replaces_the_stored_hash(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    entry = make_entry(fake_panel.host, options=MODES | {"code": "stored"})
+    result = await open_options(hass, entry)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], MODES | {"code": "5678"}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["code"] != "stored"
+    assert verify_code("5678", entry.options["code"])
+    assert "5678" not in json.dumps(dict(entry.options))
+
+
+async def test_options_invalid_new_code_keeps_the_stored_hash(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    entry = make_entry(fake_panel.host, options=MODES | {"code": "stored"})
+    result = await open_options(hass, entry)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], MODES | {"code": "12a4"}
+    )
+
+    assert result["errors"] == {"code": "invalid_code"}
+    assert entry.options["code"] == "stored"
+
+
+async def test_options_hash_the_code_off_the_event_loop(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    loop_thread = threading.get_ident()
+    real = hashlib.pbkdf2_hmac
+    threads: list[int] = []
+
+    def spy(*args: Any, **kwargs: Any) -> bytes:
+        threads.append(threading.get_ident())
+        return real(*args, **kwargs)
+
+    entry = make_entry(fake_panel.host)
+    result = await open_options(hass, entry)
+    with patch("hashlib.pbkdf2_hmac", side_effect=spy):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], MODES | {"code": "4711"}
+        )
+
+    assert threads
+    assert loop_thread not in threads
 
 
 def lookup(document: dict[str, Any], path: str) -> Any:
@@ -683,8 +1167,8 @@ STEP_FIELDS = {
         "ssl",
         "verify_ssl",
     ],
-    "options.step.init.data": ["home1", "home2", "home3", "code"],
-    "config.error": ["cannot_connect", "invalid_auth", "unknown"],
+    "options.step.init.data": ["home1", "home2", "home3", "code", "remove_code"],
+    "config.error": ["cannot_connect", "invalid_auth", "unknown", "invalid_host"],
     "config.abort": [
         "already_configured",
         "wrong_panel",

@@ -10,7 +10,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import (
     CONF_HOST,
@@ -25,6 +25,9 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 from lupus import (
     LupusAuthenticationError,
@@ -50,20 +53,53 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 _CODE = re.compile(r"[0-9]{4,8}", re.ASCII)
 
+CONF_REMOVE_CODE = "remove_code"
+_PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_HOST_PART = re.compile(r"[a-z0-9.\-_\[\]:]+")
+_SCHEME = re.compile(r"^https?://")
+
 STEP_USER_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_HOST): str,
         probatio.Required(CONF_USERNAME): str,
-        probatio.Required(CONF_PASSWORD): str,
-        probatio.Required(CONF_SSL, default=False): bool,
+        probatio.Required(CONF_PASSWORD): _PASSWORD,
+        probatio.Required(CONF_SSL, default=True): bool,
         probatio.Required(CONF_VERIFY_SSL, default=False): bool,
     }
 )
-STEP_REAUTH_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): str})
+# Reconfigure never sends the stored password back; an empty one keeps it.
+STEP_RECONFIGURE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_HOST): str,
+        probatio.Required(CONF_USERNAME): str,
+        probatio.Optional(CONF_PASSWORD): _PASSWORD,
+        probatio.Required(CONF_SSL, default=True): bool,
+        probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+    }
+)
+STEP_REAUTH_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD})
 
 
-def _normalise(host: str) -> str:
-    return host.strip().lower()
+def _normalise(host: str, ssl: bool = False) -> str | None:
+    """Canonical ``host[:port]`` or ``None`` when ``host`` is not a plain host.
+
+    The scheme comes from the ``ssl`` field, so it is dropped here; the default port of
+    the chosen scheme is dropped too, so two spellings of one panel compare equal.
+    """
+    text = _SCHEME.sub("", host.strip().lower()).rstrip("/")
+    if not text or not _HOST_PART.fullmatch(text):
+        return None
+    name, sep, port = text.rpartition(":")
+    if sep and "]" not in port and port.isdigit():
+        if port == "443" or (port == "80" and not ssl):
+            return name or None
+        return text
+    return text
+
+
+def _loose(host: str) -> str:
+    """Host without a default port, whatever the scheme: duplicates ignore the scheme."""
+    return _normalise(host, ssl=False) or host.strip().lower()
 
 
 async def _fingerprint(
@@ -73,7 +109,7 @@ async def _fingerprint(
     verify_ssl = data[CONF_VERIFY_SSL]
     client = LupusClient(
         async_get_clientsession(hass, verify_ssl=verify_ssl),
-        _normalise(data[CONF_HOST]),
+        data[CONF_HOST],
         data[CONF_USERNAME],
         data[CONF_PASSWORD],
         https=data[CONF_SSL],
@@ -93,11 +129,16 @@ async def _fingerprint(
         return "unknown", []
     finally:
         await panel.async_shutdown()
+        await client.logout()
     return None, sorted(panel.devices)
 
 
 def _same_panel(stored: list[str], found: list[str]) -> bool:
-    """D-19: the panel has no unique id, so one shared device id is the fingerprint."""
+    """D-19: the panel has no unique id, so one shared device id is the fingerprint.
+
+    An empty stored set (a panel without devices at setup) cannot be checked and passes;
+    the coordinator fills the set once devices appear (D-27).
+    """
     return not stored or bool(set(stored) & set(found))
 
 
@@ -113,12 +154,18 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
         """Create the options flow."""
         return LupusOptionsFlow()
 
-    def _host_in_use(self, host: str, ignore: str | None = None) -> bool:
-        wanted = _normalise(host)
-        return any(
-            entry.entry_id != ignore and _normalise(entry.data[CONF_HOST]) == wanted
-            for entry in self._async_current_entries()
-        )
+    def _is_duplicate(
+        self, host: str, device_ids: list[str], ignore: str | None = None
+    ) -> bool:
+        """Another entry has this host, or shares a device with the probed panel."""
+        for entry in self._async_current_entries():
+            if entry.entry_id == ignore:
+                continue
+            if _loose(entry.data[CONF_HOST]) == _loose(host):
+                return True
+            if set(entry.data.get(CONF_DEVICE_IDS, [])) & set(device_ids):
+                return True
+        return False
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -126,19 +173,22 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for the connection data and test it before creating the entry."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if self._host_in_use(user_input[CONF_HOST]):
-                return self.async_abort(reason="already_configured")
-            error, device_ids = await _fingerprint(self.hass, user_input)
-            if error is None:
-                return self.async_create_entry(
-                    title="Lupus Electronics XT",
-                    data={
-                        **user_input,
-                        CONF_HOST: _normalise(user_input[CONF_HOST]),
-                        CONF_DEVICE_IDS: device_ids,
-                    },
-                )
-            errors["base"] = error
+            host = _normalise(user_input[CONF_HOST], user_input[CONF_SSL])
+            if host is None:
+                errors[CONF_HOST] = "invalid_host"
+            else:
+                self._async_abort_entries_match({CONF_HOST: host})
+                data = {**user_input, CONF_HOST: host}
+                error, device_ids = await _fingerprint(self.hass, data)
+                if error is not None:
+                    errors["base"] = error
+                elif self._is_duplicate(host, device_ids):
+                    return self.async_abort(reason="already_configured")
+                else:
+                    return self.async_create_entry(
+                        title="Lupus Electronics XT",
+                        data={**data, CONF_DEVICE_IDS: device_ids},
+                    )
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
@@ -183,28 +233,41 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = _normalise(user_input[CONF_HOST])
-            if self._host_in_use(host, ignore=entry.entry_id):
+            host = _normalise(user_input[CONF_HOST], user_input[CONF_SSL])
+            if host is None:
+                errors[CONF_HOST] = "invalid_host"
+            elif self._is_duplicate(host, [], ignore=entry.entry_id):
                 return self.async_abort(reason="already_configured")
-            error, device_ids = await _fingerprint(self.hass, user_input)
-            if error is not None:
-                errors["base"] = error
-            elif not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
-                return self.async_abort(reason="wrong_panel")
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={**user_input, CONF_HOST: host}
+                updates = {**user_input, CONF_HOST: host}
+                if not updates.get(CONF_PASSWORD):
+                    updates[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
+                error, device_ids = await _fingerprint(
+                    self.hass, {**entry.data, **updates}
                 )
+                if error is not None:
+                    errors["base"] = error
+                elif not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
+                    return self.async_abort(reason="wrong_panel")
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates=updates
+                    )
+        suggested = {
+            key: value
+            for key, value in (user_input or entry.data).items()
+            if key != CONF_PASSWORD
+        }
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                STEP_USER_SCHEMA, user_input or entry.data
+                STEP_RECONFIGURE_SCHEMA, suggested
             ),
             errors=errors,
         )
 
 
-class LupusOptionsFlow(OptionsFlow):
+class LupusOptionsFlow(OptionsFlowWithReload):
     """Alarm mode mapping and the optional alarm code."""
 
     async def async_step_init(
@@ -225,7 +288,14 @@ class LupusOptionsFlow(OptionsFlow):
                     k: user_input[k] for k in (CONF_HOME1, CONF_HOME2, CONF_HOME3)
                 }
                 if code:
-                    options[CONF_CODE] = hash_code(code)
+                    options[CONF_CODE] = await self.hass.async_add_executor_job(
+                        hash_code, code
+                    )
+                elif not user_input.get(CONF_REMOVE_CODE):
+                    # An empty field must not silently remove the stored code.
+                    stored = self.config_entry.options.get(CONF_CODE)
+                    if stored:
+                        options[CONF_CODE] = stored
                 return self.async_create_entry(data=options)
         current = self.config_entry.options
         selector = SelectSelector(
@@ -242,6 +312,9 @@ class LupusOptionsFlow(OptionsFlow):
                 ): selector
                 for key in (CONF_HOME1, CONF_HOME2, CONF_HOME3)
             }
-            | {probatio.Optional(CONF_CODE): str}
+            | {
+                probatio.Optional(CONF_CODE): _PASSWORD,
+                probatio.Optional(CONF_REMOVE_CODE, default=False): bool,
+            }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

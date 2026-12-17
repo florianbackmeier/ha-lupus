@@ -37,14 +37,16 @@
         "data_description": {
           "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
           "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
-          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen."
+          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen.",
+          "password": "Leer lassen, um das aktuelle Passwort zu behalten."
         }
       }
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Ungültige Authentifizierung",
-      "unknown": "Unerwarteter Fehler"
+      "unknown": "Unerwarteter Fehler",
+      "invalid_host": "Nur Hostname oder IP-Adresse eingeben, optional mit Port"
     },
     "abort": {
       "already_configured": "Diese Zentrale ist bereits eingerichtet",
@@ -62,10 +64,12 @@
           "home1": "Home 1",
           "home2": "Home 2",
           "home3": "Home 3",
-          "code": "Alarmcode"
+          "code": "Alarmcode",
+          "remove_code": "Alarmcode entfernen"
         },
         "data_description": {
-          "code": "4 bis 8 Ziffern. Leer lassen, um den Code zu entfernen."
+          "code": "Leer lassen, um den aktuellen Code zu behalten. 4 bis 8 Ziffern.",
+          "remove_code": "Aktivieren, um den gespeicherten Code zu löschen; danach kann jeder mit Zugriff auf Home Assistant ohne Code entschärfen."
         }
       }
     },
@@ -121,6 +125,9 @@
     },
     "sms_rate_limited": {
       "message": "Zu viele SMS: erlaubt sind eine alle 10 Sekunden und fünf pro Stunde"
+    },
+    "code_locked": {
+      "message": "Zu viele falsche Codes. Bitte später erneut versuchen."
     }
   },
   "entity": {
@@ -159,6 +166,9 @@
       },
       "alarm": {
         "name": "Alarm"
+      },
+      "glass_break": {
+        "name": "Glasbruch"
       }
     },
     "sensor": {

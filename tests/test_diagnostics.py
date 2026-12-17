@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -24,6 +25,54 @@ PHONE = "+4915112345678"
 PLANTED_PASSWORD = "s3cret-pass"
 PLANTED_USERNAME = "lupus-user"
 CODE = "4711"
+ID2 = "123456 / ZM:0123456789ABCDEF"
+NOTIFY_PHONE = "+4915155500011"
+NOTIFY_MAIL = "owner.private@example.org"
+STATUS_IP = "192.0.2.77"
+# Row keys the library redaction names as identifying; every one is planted on syn-01.
+IDENTIFYING_KEYS = (
+    "id2",
+    "tag",
+    "bind_device_tag",
+    "send_notify",
+    "dio52_str0",
+    "dio52_str1",
+    "serial",
+    "uid",
+    "mac",
+    "imei",
+    "iccid",
+    "addr",
+    "tel1",
+    "tel2",
+    "mobile1",
+    "number1",
+    "sms1",
+    "contact1",
+    "receiver1",
+)
+PLANTED_ROW = {
+    "id2": ID2,
+    "tag": "front door",
+    "bind_device_tag": "tag-77",
+    "send_notify": f"{NOTIFY_PHONE},{NOTIFY_MAIL}",
+    "dio52_str0": "str-0",
+    "dio52_str1": "str-1",
+    "serial": "SN-998877",
+    "uid": "uid-445566",
+    "mac": "00:11:22:33:44:55",
+    "imei": "356938035643809",
+    "iccid": "8949000000000000001",
+    "addr": "Example Street 1",
+    "tel1": "+4915199999991",
+    "tel2": "+4915199999992",
+    "mobile1": "+4915199999993",
+    "number1": "+4915199999994",
+    "sms1": "+4915199999995",
+    "contact1": "Jane Example",
+    "receiver1": "Jane Example",
+    "status": f"linked to {STATUS_IP}",
+}
 TOP_LEVEL = {
     "entry",
     "panel",
@@ -67,6 +116,7 @@ async def planted(
                 "phone1": PHONE,
                 "token1": "tok-abc-123",
                 "user_name": "Alice Example",
+                **PLANTED_ROW,
             }
         },
     )
@@ -232,3 +282,83 @@ async def test_diagnostics_snapshot(
 ) -> None:
     entry, _ = planted
     assert await async_get_config_entry_diagnostics(hass, entry) == snapshot
+
+
+async def diagnostic_devices(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> dict[str, Any]:
+    devices: dict[str, Any] = (await async_get_config_entry_diagnostics(hass, entry))[
+        "devices"
+    ]
+    return devices
+
+
+async def test_device_keys_are_stable_placeholders(
+    hass: HomeAssistant, planted: tuple[MockConfigEntry, str]
+) -> None:
+    entry, _ = planted
+    first = await diagnostic_devices(hass, entry)
+    second = await diagnostic_devices(hass, entry)
+
+    assert len(first) == len(entry.runtime_data.panel.devices)
+    assert all(re.fullmatch(r"dev-\d+", key) for key in first)
+    assert list(first) == list(second)
+    assert first == second
+    assert {record["device_id"] for record in first.values()} == set(first)
+    assert all(record["device_id"] == key for key, record in first.items())
+
+
+async def test_no_real_device_id_survives_anywhere(
+    hass: HomeAssistant, planted: tuple[MockConfigEntry, str]
+) -> None:
+    entry, _ = planted
+    dumped = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
+
+    for device_id in entry.runtime_data.panel.devices:
+        assert device_id not in dumped
+
+
+@pytest.mark.parametrize("key", [*IDENTIFYING_KEYS, "sid"])
+async def test_identifying_row_keys_are_redacted(
+    hass: HomeAssistant, planted: tuple[MockConfigEntry, str], key: str
+) -> None:
+    entry, _ = planted
+    records = (await diagnostic_devices(hass, entry)).values()
+    planted_record = next(r for r in records if "tel1" in r["raw"])
+
+    assert planted_record["raw"][key] == REDACTED
+    assert {r["raw"][key] for r in records if key in r["raw"]} == {REDACTED}
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        pytest.param(ID2, id="id2"),
+        pytest.param("0123456789ABCDEF", id="zm-token"),
+        pytest.param(NOTIFY_PHONE, id="notify-phone"),
+        pytest.param(NOTIFY_MAIL, id="notify-mail"),
+        pytest.param("+4915199999991", id="tel1"),
+        pytest.param(STATUS_IP, id="ipv4-in-status"),
+        pytest.param("00:11:22:33:44:55", id="mac"),
+        pytest.param("Jane Example", id="contact"),
+        pytest.param("SN-998877", id="serial"),
+    ],
+)
+async def test_planted_values_never_reach_the_output(
+    hass: HomeAssistant, planted: tuple[MockConfigEntry, str], secret: str
+) -> None:
+    entry, _ = planted
+
+    assert secret not in json.dumps(
+        await async_get_config_entry_diagnostics(hass, entry)
+    )
+
+
+async def test_value_scanning_covers_the_status_text(
+    hass: HomeAssistant, planted: tuple[MockConfigEntry, str]
+) -> None:
+    entry, _ = planted
+    records = (await diagnostic_devices(hass, entry)).values()
+    planted_record = next(r for r in records if "tel1" in r["raw"])
+
+    assert STATUS_IP not in str(planted_record["status"])

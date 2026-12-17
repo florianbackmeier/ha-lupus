@@ -215,6 +215,34 @@ no `0.1.0a1`, no PyPI or TestPyPI upload, and the repo stays private. Consequenc
 - Installing on a real HA before Phase 6 needs the library from the repo, not from PyPI.
 - Owner actions "make the repo public, protect tags, create `release`/`pypi` environments" move to Phase 6.
 
+## D-27 — Phase 3 gate: scope and decisions (accepted)
+Opus `ha`, `security` and `parity` reviews of Phase 3. Fixed in the gate round: slow
+coordinator kept alive, logout on failed setup and after probes, `CONFIG_SCHEMA`,
+`OptionsFlowWithReload`, code kept when the options field is empty (explicit `remove_code`),
+password selectors with no password suggested back, host normalisation (`invalid_host`),
+duplicate detection by host plus device-id overlap, device-id fingerprint refreshed after polls,
+PBKDF2 off the event loop plus code lockout, diagnostics redaction through the library
+patterns, log classification in the library (`LogEntry.category`), typed `Device.active` and
+`Device.version`, keypad type names, remaining read-only detector types, INFO-level log once.
+Decisions:
+- **Hidden home mode while active** shows the default HA state of its slot (home1 `armed_home`,
+  home2 `armed_night`, home3 `armed_custom_bypass`). The duplicate check only covers visible modes.
+- **Panel availability does not use `PanelStatus.reachable`** (rssi 0 meaning is unverified, and
+  marking an alarm panel unavailable on a guess is worse than a stale flag). ⚠ VERIFY.
+- **TLS:** `ssl` now defaults to on (`verify_ssl` stays off, panels are self-signed). Trust-on-first-use
+  certificate pinning (D-17) needs library support (`aiohttp.Fingerprint`) and moves to Phase 4.
+- **Empty stored device-id set** (panel without devices at setup) accepts any panel in reauth and
+  reconfigure; the set is filled on the first poll that sees devices.
+- **Alarm code lockout:** from the third wrong code (arm or disarm, per entry, no decay) the code is
+  locked for 30 s, doubling with each further failure, capped at 15 min; a locked code refuses even the
+  right code (`code_locked`); a correct code resets. Hashing runs in the executor.
+- **Detector alarm fallback:** `Device.alarm` (None only when `alarm_status` is absent; "" counts as no alarm,
+  Phase 1 contract) decides, `Device.active` is the fallback; door contacts show `active`.
+- **Signal sensor** is created only for devices with a non-zero rssi (`{WEB_MSG_NA}` parses to 0).
+- **Deferred to Phase 4** (no slot before): §4 read-only sensors (types 20, 54, 78, sensors of 50),
+  §7 unknown-type handling (`raw_status` sensor, repair issue), per-device `activity` event,
+  `alarm_reason` sensor, SMS rate-limit persistence across restarts.
+
 ## Open questions for the owner
 Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 1. Which panel model and firmware do you have? Which device types are installed? (Phase 0

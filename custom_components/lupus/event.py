@@ -4,7 +4,7 @@ from homeassistant.components.event import EventEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from lupus.models import LogEntry
+from lupus.models import LogCategory, LogEntry
 
 from . import LupusConfigEntry
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
@@ -12,27 +12,7 @@ from .entity import LupusEntity
 
 PARALLEL_UPDATES = 0
 
-# ⚠ VERIFY the category tokens against more captures; unknown rows become "other".
-EVENT_TYPES = ("alarm", "arm", "disarm", "tamper", "contact", "battery", "power", "other")
-_TOKENS = (
-    ("DISARM", "disarm"),
-    ("TRIGGER", "alarm"),
-    ("ALARM", "alarm"),
-    ("ARM", "arm"),
-    ("TAMPER", "tamper"),
-    ("DC_OPEN", "contact"),
-    ("DC_CLOSE", "contact"),
-    ("BATTERY", "battery"),
-    ("AC_", "power"),
-)
-
-
-def event_type(message: str) -> str:
-    """Map a log message token to one of the fixed event types."""
-    for token, kind in _TOKENS:
-        if token in message:
-            return kind
-    return "other"
+EVENT_TYPES = tuple(category.value for category in LogCategory)
 
 
 async def async_setup_entry(
@@ -76,7 +56,8 @@ class PanelLog(LupusEntity, EventEntity):
             self.async_write_ha_state()
 
     def _fire(self, entry: LogEntry) -> None:
+        # The raw message embeds device names, so only the action token is exposed.
         self._trigger_event(
-            event_type(entry.message),
-            {"message": entry.message, "area": entry.area, "zone": entry.zone},
+            entry.category.value,
+            {"area": entry.area, "zone": entry.zone, "message_key": entry.action},
         )

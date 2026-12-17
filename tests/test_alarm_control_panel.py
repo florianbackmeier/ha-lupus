@@ -1,8 +1,12 @@
 """alarm_control_panel: states (device-mapping 1.1), commands, code, pending state."""
 
+import hashlib
 import importlib
 import json
+import threading
 from collections.abc import Iterator
+from datetime import timedelta
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -10,6 +14,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntityFeature as Feature,
 )
+from homeassistant.components.alarm_control_panel.const import DATA_COMPONENT
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -591,3 +596,257 @@ async def test_every_translation_key_exists_in_en_and_de(
     assert_translated(ACP, translation_keys(hass, mock_config_entry, ACP))
     assert entries(hass, mock_config_entry, ACP)
     await unload(hass, mock_config_entry)
+
+
+HIDDEN_HOME1 = {
+    "home1": "hidden",
+    "home2": "armed_home",
+    "home3": "armed_custom_bypass",
+}
+HIDDEN_HOME2 = {
+    "home1": "armed_home",
+    "home2": "hidden",
+    "home3": "armed_custom_bypass",
+}
+HIDDEN_HOME3 = {"home1": "armed_home", "home2": "armed_night", "home3": "hidden"}
+
+
+@pytest.mark.parametrize(
+    ("options", "mode", "state"),
+    [
+        pytest.param(HIDDEN_HOME1, 2, "armed_home", id="home1-hidden-active"),
+        pytest.param(
+            {"home1": "hidden", "home2": "armed_night", "home3": "armed_custom_bypass"},
+            2,
+            "armed_home",
+            id="home1-hidden-active-state-free",
+        ),
+        pytest.param(HIDDEN_HOME2, 3, "armed_night", id="home2-hidden-active"),
+        pytest.param(HIDDEN_HOME3, 4, "armed_custom_bypass", id="home3-hidden-active"),
+    ],
+)
+async def test_a_hidden_home_mode_that_is_active_shows_its_slot_default(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    options: dict[str, str],
+    mode: int,
+    state: str,
+) -> None:
+    """A mode armed at the panel itself must not read ``unknown`` just because hidden."""
+    fake_panel.set_response("panelCondGet", panel_cond(FULL, mode_a1=mode))
+    await load(hass, mock_config_entry, options)
+
+    assert get_state(hass, eid(hass, mock_config_entry, 1)).state == state
+    await unload(hass, mock_config_entry)
+
+
+ONLY_HOME1_HIDDEN = {
+    "home1": "hidden",
+    "home2": "armed_night",
+    "home3": "armed_custom_bypass",
+}
+
+
+@pytest.mark.parametrize(
+    ("method", "options"),
+    [
+        pytest.param("async_alarm_arm_home", ONLY_HOME1_HIDDEN, id="home1"),
+        pytest.param("async_alarm_arm_night", HIDDEN_HOME2, id="home2"),
+        pytest.param("async_alarm_arm_custom_bypass", HIDDEN_HOME3, id="home3"),
+    ],
+)
+async def test_arming_a_hidden_mode_raises_mode_hidden_and_sends_nothing(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    method: str,
+    options: dict[str, str],
+) -> None:
+    """Core's feature gate hides the service, so the entity method is called directly."""
+    await load(hass, mock_config_entry, options)
+    entity = hass.data[DATA_COMPONENT].get_entity(eid(hass, mock_config_entry, 1))
+    assert entity is not None
+
+    with pytest.raises(ServiceValidationError) as error:
+        await getattr(entity, method)()
+
+    assert error.value.translation_domain == DOMAIN
+    assert error.value.translation_key == "mode_hidden"
+    assert fake_panel.writes == []
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("key", ["mode_hidden", "code_locked", "invalid_code"])
+def test_code_and_mode_exceptions_are_translated(language: str, key: str) -> None:
+    folder = importlib.resources.files("custom_components.lupus") / "translations"
+    exceptions = json.loads((folder / f"{language}.json").read_text())["exceptions"]
+
+    assert exceptions[key]["message"].strip()
+
+
+@pytest.mark.parametrize(
+    "service",
+    [
+        pytest.param("alarm_disarm", id="disarm"),
+        pytest.param("alarm_arm_away", id="arm"),
+    ],
+)
+async def test_the_code_is_verified_off_the_event_loop(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, service: str
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+    loop_thread = threading.get_ident()
+    real = hashlib.pbkdf2_hmac
+    threads: list[int] = []
+
+    def spy(*args: Any, **kwargs: Any) -> bytes:
+        threads.append(threading.get_ident())
+        return real(*args, **kwargs)
+
+    with patch("hashlib.pbkdf2_hmac", side_effect=spy):
+        await call(hass, service, eid(hass, mock_config_entry, 2), code=CODE)
+        with pytest.raises(ServiceValidationError):
+            await call(hass, service, eid(hass, mock_config_entry, 2), code="9999")
+
+    assert len(threads) == 2
+    assert loop_thread not in threads
+    await unload(hass, mock_config_entry)
+
+
+async def wrong(hass: HomeAssistant, entry: MockConfigEntry, service: str) -> None:
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, service, eid(hass, entry, 2), code="9999")
+    assert error.value.translation_key == "invalid_code"
+
+
+async def locked(
+    hass: HomeAssistant, entry: MockConfigEntry, service: str = "alarm_disarm"
+) -> None:
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, service, eid(hass, entry, 2), code=CODE)
+    assert error.value.translation_domain == DOMAIN
+    assert error.value.translation_key == "code_locked"
+
+
+async def test_three_wrong_codes_lock_the_code_for_30_seconds(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await wrong(hass, mock_config_entry, "alarm_arm_away")
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await locked(hass, mock_config_entry)
+    await locked(hass, mock_config_entry, "alarm_arm_away")
+    freezer.tick(timedelta(seconds=29))
+    await locked(hass, mock_config_entry)
+    assert fake_panel.writes == []
+
+    freezer.tick(timedelta(seconds=2))
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+
+    assert writes(fake_panel) == [("POST", PANEL_COND_POST, {"area": "2", "mode": "0"})]
+    await unload(hass, mock_config_entry)
+
+
+async def test_two_wrong_codes_do_not_lock(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+
+    assert len(fake_panel.writes) == 1
+    await unload(hass, mock_config_entry)
+
+
+async def test_a_correct_code_resets_the_failure_counter(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await wrong(hass, mock_config_entry, "alarm_disarm")
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+
+    assert len(fake_panel.writes) == 2
+    await unload(hass, mock_config_entry)
+
+
+async def test_each_further_failure_doubles_the_lock(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+    for _ in range(3):
+        await wrong(hass, mock_config_entry, "alarm_disarm")
+    freezer.tick(timedelta(seconds=31))
+
+    await wrong(hass, mock_config_entry, "alarm_disarm")  # fourth failure: 60 s
+    freezer.tick(timedelta(seconds=59))
+    await locked(hass, mock_config_entry)
+    freezer.tick(timedelta(seconds=2))
+    await wrong(hass, mock_config_entry, "alarm_disarm")  # fifth failure: 120 s
+    freezer.tick(timedelta(seconds=119))
+    await locked(hass, mock_config_entry)
+    freezer.tick(timedelta(seconds=2))
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+
+    assert len(fake_panel.writes) == 1
+    await unload(hass, mock_config_entry)
+
+
+async def test_the_lock_is_capped_at_fifteen_minutes(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+    for _ in range(8):  # locks of 30, 60, 120, 240, 480, 900 (capped) seconds
+        await wrong(hass, mock_config_entry, "alarm_disarm")
+        freezer.tick(timedelta(hours=1))
+
+    await wrong(hass, mock_config_entry, "alarm_disarm")  # uncapped: 1920 s
+    freezer.tick(timedelta(seconds=899))
+    await locked(hass, mock_config_entry)
+    freezer.tick(timedelta(seconds=2))
+    await call(hass, "alarm_disarm", eid(hass, mock_config_entry, 2), code=CODE)
+
+    assert len(fake_panel.writes) == 1
+    await unload(hass, mock_config_entry)
+
+
+async def test_the_lock_is_per_entry(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    await load(hass, mock_config_entry, {"code": hash_code(CODE)})
+    other_panel = FakePanel(fixture=FULL, username="user", password="pass")
+    await other_panel.start()
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        entry_id="01LUPUSOTHERENTRY0000000B",
+        data=mock_config_entry.data | {"host": other_panel.host},
+    )
+    await load(hass, other, {"code": hash_code(CODE)})
+    for _ in range(3):
+        await wrong(hass, mock_config_entry, "alarm_disarm")
+
+    await call(hass, "alarm_disarm", eid(hass, other, 2), code=CODE)
+
+    assert len(other_panel.writes) == 1
+    await unload(hass, other)
+    await unload(hass, mock_config_entry)
+    await other_panel.stop()

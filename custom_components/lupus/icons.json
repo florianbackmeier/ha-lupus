@@ -24,14 +24,6 @@
       "gsm_signal": {
         "default": "mdi:signal-cellular-3"
       }
-    },
-    "alarm_control_panel": {
-      "area_1": {
-        "default": "mdi:shield-home"
-      },
-      "area_2": {
-        "default": "mdi:shield-home"
-      }
     }
   },
   "services": {

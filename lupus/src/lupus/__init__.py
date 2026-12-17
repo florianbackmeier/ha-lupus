@@ -11,10 +11,12 @@ from .exceptions import (
     LupusResponseError,
     LupusTimeoutError,
 )
+from .models import LogCategory
 from .panel import LupusPanel, SmsProvider
 from .pending import PendingEvent, PendingKind
 
 __all__ = [
+    "LogCategory",
     "LupusAuthenticationError",
     "LupusClient",
     "LupusCommandError",

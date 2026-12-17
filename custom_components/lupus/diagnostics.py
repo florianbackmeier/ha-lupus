@@ -6,28 +6,64 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 from lupus.models import Device
+from lupus.redaction import Redactor
 
 from . import LupusConfigEntry
 
+REDACTED = "**REDACTED**"
 REDACTED_ENTRY_KEYS = {"host", "username", "password", "code"}
-# Substrings of device row keys that identify people, places or credentials.
-SENSITIVE_PARTS = ("name", "phone", "url", "token", "pass", "user", "key", "mail")
+# Substrings of device row keys that identify people, places, hardware or credentials.
+SENSITIVE_PARTS = (
+    "name",
+    "phone",
+    "url",
+    "token",
+    "pass",
+    "user",
+    "key",
+    "mail",
+    "tel",
+    "mobile",
+    "number",
+    "sms",
+    "contact",
+    "receiver",
+    "tag",
+    "notify",
+    "dio52_str",
+    "serial",
+    "uid",
+    "mac",
+    "imei",
+    "iccid",
+    "addr",
+)
+# Radio addresses are hardware identifiers; they appear as ids and as ``<id> / ZM:<addr>``.
+SENSITIVE_KEYS = frozenset({"id", "id2", "sid"})
 
 
-def _device(device: Device) -> dict[str, Any]:
+def _clean(value: Any, redactor: Redactor) -> Any:
+    """Scan free text for IPs, MACs, e-mails, phone numbers and radio addresses."""
+    return redactor.redact(value) if isinstance(value, str) else value
+
+
+def _device(device: Device, redactor: Redactor) -> dict[str, Any]:
     # Not asdict(): it cannot copy the read-only ``raw`` mapping.
     record = {
-        field.name: getattr(device, field.name)
+        field.name: _clean(getattr(device, field.name), redactor)
         for field in fields(device)
         if field.name not in ("raw", "type")
     }
+    record["device_id"] = redactor.add_identifier(device.device_id)
     record["type"] = device.type_raw
-    record["name"] = "**REDACTED**"
-    raw = {
-        key: ("**REDACTED**" if any(p in key.lower() for p in SENSITIVE_PARTS) else value)
+    record["name"] = REDACTED
+    record["raw"] = {
+        key: REDACTED
+        if key.lower() in SENSITIVE_KEYS
+        or any(part in key.lower() for part in SENSITIVE_PARTS)
+        else _clean(value, redactor)
         for key, value in device.raw.items()
     }
-    record["raw"] = raw
     return record
 
 
@@ -38,12 +74,23 @@ async def async_get_config_entry_diagnostics(
     data = entry.runtime_data
     panel = data.panel
     status = panel.status
+    redactor = Redactor()
+    # Register every id first, so a device's text also hides the ids of its neighbours.
+    placeholders = {
+        device_id: redactor.add_identifier(device_id)
+        for device_id in sorted(panel.devices)
+    }
+    entry_data = async_redact_data(dict(entry.data), REDACTED_ENTRY_KEYS)
+    if "device_ids" in entry_data:
+        entry_data["device_ids"] = [
+            redactor.add_identifier(device_id) for device_id in entry_data["device_ids"]
+        ]
     return {
         "entry": {
             "version": entry.version,
             "minor_version": entry.minor_version,
             "domain": entry.domain,
-            "data": async_redact_data(dict(entry.data), REDACTED_ENTRY_KEYS),
+            "data": entry_data,
             "options": async_redact_data(dict(entry.options), REDACTED_ENTRY_KEYS),
         },
         "panel": None if status is None else asdict(status),
@@ -52,12 +99,13 @@ async def async_get_config_entry_diagnostics(
             for a in ([] if status is None else status.areas)
         ],
         "devices": {
-            device_id: _device(device) for device_id, device in panel.devices.items()
+            placeholders[device_id]: _device(device, redactor)
+            for device_id, device in sorted(panel.devices.items())
         },
         "cameras": [
             {
                 "slot": camera.slot,
-                "name": "**REDACTED**",
+                "name": REDACTED,
                 "type": camera.type,
                 "digest_auth": camera.digest_auth,
                 "proxy": camera.proxy,
