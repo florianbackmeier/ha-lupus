@@ -50,3 +50,7 @@ class LupusOverloadError(LupusResponseError):
 
 class LupusCommandError(LupusError):
     """The panel rejected a write command (Phase 2)."""
+
+
+class LupusCameraError(LupusError):
+    """A camera slot is unknown, busy or gave no usable image."""

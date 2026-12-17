@@ -6,7 +6,7 @@ import json
 import math
 import ssl
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -294,6 +294,41 @@ class LupusClient:
             return json.loads(clean_json_text(response.text))
         except ValueError as err:
             raise LupusResponseError(f"{endpoint} did not answer with JSON") from err
+
+    async def stream(self, path_and_query: str) -> AsyncGenerator[bytes]:
+        """Yield the body of a long-lived GET (camera passthru), chunk by chunk.
+
+        It is not serialised by the request lock and sends no token (API reference §2:
+        cameras use their own connection and Basic auth only), so it never delays polls.
+        There is no total timeout, only one per read.
+        """
+        try:
+            async with self._session.get(
+                f"{self._base_url}{path_and_query}",
+                headers={"Authorization": self._auth_header},
+                allow_redirects=False,
+                ssl=self._ssl_context,
+                timeout=aiohttp.ClientTimeout(
+                    total=None,
+                    sock_connect=self._timeout.total,
+                    sock_read=self._timeout.total,
+                ),
+            ) as response:
+                if response.status == 401:
+                    raise LupusAuthenticationError("The panel rejected the credentials")
+                if not 200 <= response.status < 300:
+                    raise LupusResponseError(
+                        f"The camera stream answered HTTP {response.status}",
+                        status=response.status,
+                    )
+                async for chunk in response.content.iter_any():
+                    yield chunk
+        except TimeoutError as err:
+            raise LupusTimeoutError("Timeout reading the camera stream") from err
+        except (aiohttp.ClientError, OSError) as err:
+            raise LupusConnectionError(
+                f"Cannot reach the panel: {type(err).__name__}"
+            ) from err
 
     async def logout(self) -> None:
         """Call ``/action/logout`` once; never raises for transport errors.

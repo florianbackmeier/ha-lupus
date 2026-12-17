@@ -41,6 +41,14 @@ _REQUIRED_FIELDS = {
 }
 
 
+_BOUNDARY = "frame"
+# Two tiny but structurally valid JPEG-like frames (SOI ... EOI); content is irrelevant.
+_CAMERA_FRAMES = (
+    b"\xff\xd8\xff\xe0FAKE-FRAME-1\xff\xd9",
+    b"\xff\xd8\xff\xe0FAKE-FRAME-2\xff\xd9",
+)
+
+
 @dataclass(frozen=True, slots=True)
 class LoggedRequest:
     """One request the fake panel received."""
@@ -83,6 +91,13 @@ class FakePanel:
     concurrent_request_error: bool = False
     request_log: list[LoggedRequest] = field(default_factory=list)
     max_concurrent: int = 0
+    # Camera passthru (``/action/passthru``): Basic auth only, no token, never serialised.
+    camera_frames: list[bytes] = field(default_factory=lambda: list(_CAMERA_FRAMES))
+    camera_endless: bool = False
+    camera_status: int = 200
+    passthru_log: list[LoggedRequest] = field(default_factory=list)
+    open_streams: int = 0
+    max_open_streams: int = 0
     _runner: web.AppRunner | None = field(default=None, init=False, repr=False)
     _host: str = field(default="127.0.0.1", init=False, repr=False)
     _port: int = field(default=0, init=False, repr=False)
@@ -281,8 +296,49 @@ class FakePanel:
             return False
         return self.token_ttl is None or time.monotonic() - issued < self.token_ttl
 
-    async def _handle(self, request: web.Request) -> web.Response:
+    async def _passthru(self, request: web.Request) -> web.StreamResponse:
+        self.passthru_log.append(
+            LoggedRequest(
+                request.method,
+                "/action/passthru",
+                dict(request.query),
+                dict(request.headers),
+                self.camera_status,
+            )
+        )
+        if request.headers.get("Authorization") != self._expected_auth():
+            return web.Response(status=401)
+        if self.camera_status != 200:
+            return web.Response(status=self.camera_status)
+        response = web.StreamResponse(
+            headers={"Content-Type": f"multipart/x-mixed-replace; boundary={_BOUNDARY}"}
+        )
+        await response.prepare(request)
+        self.open_streams += 1
+        self.max_open_streams = max(self.max_open_streams, self.open_streams)
+        try:
+            while True:
+                for frame in self.camera_frames:
+                    part = (
+                        f"--{_BOUNDARY}\r\nContent-Type: image/jpeg\r\n"
+                        f"Content-Length: {len(frame)}\r\n\r\n"
+                    ).encode()
+                    await response.write(part + frame + b"\r\n")
+                    if self.camera_endless:
+                        await asyncio.sleep(0.02)
+                if not self.camera_endless:
+                    break
+            await response.write_eof()
+        except ConnectionResetError, asyncio.CancelledError:
+            raise
+        finally:
+            self.open_streams -= 1
+        return response
+
+    async def _handle(self, request: web.Request) -> web.StreamResponse:
         name = request.match_info["name"]
+        if name == "passthru":
+            return await self._passthru(request)
         self._in_flight += 1
         self.max_concurrent = max(self.max_concurrent, self._in_flight)
         try:

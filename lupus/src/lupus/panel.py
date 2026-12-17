@@ -3,13 +3,14 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
 from . import commands
+from .camera import STILL_TTL, CameraAccess
 from .client import LupusClient
 from .commands import Command, LockAction, ShutterAction
 from .exceptions import (
@@ -94,6 +95,7 @@ class LupusPanel:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         lock_retries: int = 10,
         lock_retry_delay: float = 1.0,
+        still_ttl: float = STILL_TTL,
     ) -> None:
         """Wrap ``client``.
 
@@ -105,6 +107,9 @@ class LupusPanel:
         self._client = client
         self._form_budget = form_budget
         self._debounce = debounce
+        self._camera_access = CameraAccess(
+            client, lambda: self._cameras, still_ttl=still_ttl, clock=clock
+        )
         self._sleep = sleep
         self._lock_retries = lock_retries
         self._lock_retry_delay = lock_retry_delay
@@ -317,12 +322,23 @@ class LupusPanel:
         if self._closed:
             raise LupusCommandError("The panel object was shut down")
 
+    async def async_camera_still(self, slot: int) -> bytes:
+        """A JPEG from the camera in ``slot``, cached for ``still_ttl`` seconds."""
+        self._ensure_open()
+        return await self._camera_access.still(slot)
+
+    def camera_stream(self, slot: int) -> AsyncGenerator[bytes]:
+        """The camera's raw multipart stream; one per panel, outside the poll lock."""
+        self._ensure_open()
+        return self._camera_access.stream(slot)
+
     async def async_shutdown(self) -> None:
         """Stop all timers and in-flight writes; later writes are refused.
 
         Callers waiting on a debounced or retried write get ``CancelledError``.
         """
         self._closed = True
+        self._camera_access.close()
         for slot in self._slots.values():
             slot.handle.cancel()
             slot.future.cancel()
