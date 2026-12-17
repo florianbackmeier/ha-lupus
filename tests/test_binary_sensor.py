@@ -342,7 +342,7 @@ async def test_device_registry_entries(
     assert panel is not None
     assert device is not None
     assert device.name == "Device 1"
-    assert device.model == library_device.type_name
+    assert device.model == library_device.type.display_name
     assert library_device.version == "1.2.3"
     assert device.sw_version == library_device.version
     assert device.via_device_id == panel.id

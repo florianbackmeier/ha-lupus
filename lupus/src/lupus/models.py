@@ -70,6 +70,50 @@ class DeviceType(IntEnum):
         """A human-readable name for device info."""
         return self.name.replace("_", " ").lower()
 
+    @property
+    def display_name(self) -> str:
+        """A product-style name for people, e.g. "Shock detector"."""
+        return _DISPLAY_NAMES[self]
+
+
+_DISPLAY_NAMES: dict[DeviceType, str] = {
+    DeviceType.UNKNOWN: "Unknown device",
+    DeviceType.DOOR_CONTACT: "Door/window contact",
+    DeviceType.WATER: "Water detector",
+    DeviceType.PANIC_BUTTON: "Panic button",
+    DeviceType.MOTION: "Motion detector",
+    DeviceType.SMOKE: "Smoke detector",
+    DeviceType.GAS: "Gas detector",
+    DeviceType.CARBON_MONOXIDE: "Carbon monoxide detector",
+    DeviceType.SMOKE_HEAT_V2: "Smoke and heat detector",
+    DeviceType.KEYPAD_OUTDOOR: "Outdoor keypad",
+    DeviceType.GLASS_BREAK: "Glass break detector",
+    DeviceType.TEMPERATURE: "Temperature sensor",
+    DeviceType.MEDICAL_ALARM: "Medical alarm button",
+    DeviceType.STATUS_INDICATOR: "Status indicator",
+    DeviceType.SIREN: "Siren",
+    DeviceType.POWER_SWITCH: "Power switch",
+    DeviceType.REPEATER: "Repeater",
+    DeviceType.KEYPAD: "Keypad",
+    DeviceType.GLASS_BREAK_V2: "Glass break detector",
+    DeviceType.SIREN_INDOOR: "Indoor siren",
+    DeviceType.SIREN_OUTDOOR: "Outdoor siren",
+    DeviceType.POWER_SWITCH_METER: "Power switch with meter",
+    DeviceType.ELECTRIC_METER: "Electricity meter",
+    DeviceType.IR_CONTROLLER: "IR controller",
+    DeviceType.POWER_SWITCH_V2: "Power switch",
+    DeviceType.ROOM_SENSOR: "Room sensor",
+    DeviceType.NUKI: "Nuki smart lock",
+    DeviceType.HEAT: "Heat detector",
+    DeviceType.DIMMER: "Dimmer",
+    DeviceType.HUE: "Hue light",
+    DeviceType.SHUTTER: "Shutter",
+    DeviceType.LIGHT_SENSOR: "Light sensor",
+    DeviceType.THERMOSTAT: "Thermostat",
+    DeviceType.SMART_SWITCH: "Smart switch",
+    DeviceType.SHOCK: "Shock detector",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class AreaStatus:
