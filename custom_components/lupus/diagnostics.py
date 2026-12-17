@@ -52,8 +52,20 @@ def _device(device: Device, redactor: Redactor) -> dict[str, Any]:
     record = {
         field.name: _clean(getattr(device, field.name), redactor)
         for field in fields(device)
-        if field.name not in ("raw", "type")
+        if field.name not in ("raw", "type", "readings", "last_log")
     }
+    # Readings are numbers; the log row's text embeds names, so only its shape is kept.
+    record["readings"] = dict(device.readings)
+    record["last_log"] = (
+        None
+        if device.last_log is None
+        else {
+            "category": device.last_log.category.value,
+            "action": device.last_log.action,
+            "area": device.last_log.area,
+            "zone": device.last_log.zone,
+        }
+    )
     record["device_id"] = redactor.add_identifier(device.device_id)
     record["type"] = device.type_raw
     record["name"] = REDACTED
