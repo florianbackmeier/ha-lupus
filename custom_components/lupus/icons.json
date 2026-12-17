@@ -1,0 +1,42 @@
+{
+  "entity": {
+    "sensor": {
+      "signal_strength": {
+        "default": "mdi:signal"
+      }
+    },
+    "event": {
+      "panel_log": {
+        "default": "mdi:text-box-outline"
+      }
+    },
+    "binary_sensor": {
+      "door_contacts": {
+        "default": "mdi:door",
+        "state": {
+          "on": "mdi:door-open",
+          "off": "mdi:door-closed"
+        }
+      },
+      "radio_interference": {
+        "default": "mdi:radio-tower"
+      },
+      "gsm_signal": {
+        "default": "mdi:signal-cellular-3"
+      }
+    },
+    "alarm_control_panel": {
+      "area_1": {
+        "default": "mdi:shield-home"
+      },
+      "area_2": {
+        "default": "mdi:shield-home"
+      }
+    }
+  },
+  "services": {
+    "send_sms": {
+      "service": "mdi:message-text"
+    }
+  }
+}
