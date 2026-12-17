@@ -13,11 +13,13 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from lupus import LupusClient, LupusPanel
 
 from .services import async_setup_services
+from .const import CONF_CODE, DOMAIN
 from .entity import panel_device_info
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
 
@@ -78,8 +80,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
+    _update_code_issue(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _issue_id(entry: LupusConfigEntry) -> str:
+    return f"no_alarm_code_{entry.entry_id}"
+
+
+def _update_code_issue(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
+    """Warn while no HA-side code is set: the panel itself checks none (D-7)."""
+    if entry.options.get(CONF_CODE):
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry),
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="no_alarm_code",
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
+    """Remove what the entry created outside its own registries."""
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
 
 
 async def _async_reload(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
@@ -95,6 +123,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bo
     """Stop the panel object, then log out; the panel has a small session limit."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
         await entry.runtime_data.panel.async_shutdown()
         await entry.runtime_data.client.logout()
     return unloaded

@@ -209,5 +209,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "no_alarm_code": {
+      "title": "Set an alarm code",
+      "description": "Anyone with access to Home Assistant can arm and disarm the panel, because the panel does not check a code over its web interface. Set an alarm code in the options of the Lupus integration to protect the alarm panel."
+    }
   }
 }

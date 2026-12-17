@@ -209,5 +209,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "no_alarm_code": {
+      "title": "Alarmcode festlegen",
+      "description": "Jeder mit Zugriff auf Home Assistant kann die Zentrale scharf- und unscharfschalten, weil die Zentrale über ihre Weboberfläche keinen Code prüft. Lege in den Optionen der Lupus-Integration einen Alarmcode fest, um das Alarmpanel zu schützen."
+    }
   }
 }
