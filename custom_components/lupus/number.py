@@ -13,11 +13,12 @@ from homeassistant.components.number import (
 from homeassistant.components.number import NumberEntity
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from lupus.models import Device, DeviceType
 
 from . import LupusConfigEntry
-from .const import AUTO_OFF_MAX_MINUTES
+from .const import AUTO_OFF_MAX_MINUTES, DOMAIN
 from .coordinator import LupusFastCoordinator
 from .entity import LupusEntity, async_add_device_entities
 
@@ -193,11 +194,12 @@ class DeviceNumberEntity(LupusEntity, NumberEntity):
         device_id = self._device_id or ""
         match self.entity_description.write:
             case "open" | "close" | "turn":
-                on, off, turn = (
-                    device.on_time or 0.0,
-                    device.off_time or 0.0,
-                    device.turn_time or 0,
-                )
+                # The panel takes all three together; a missing one would be written as 0.
+                on, off, turn = device.on_time, device.off_time, device.turn_time
+                if on is None or off is None or turn is None:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="command_failed"
+                    )
                 if self.entity_description.write == "open":
                     on = value
                 elif self.entity_description.write == "close":

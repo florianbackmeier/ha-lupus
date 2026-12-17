@@ -140,7 +140,7 @@ and `sresp_emergency` include 3 `doorbell`; `456`/`789` have neither 3 nor 0;
 | 53 | Power switch | **switch** (`outlet`) | as 24 |
 | 66 | Dimmer / light switch V2 / in-wall relay V3 | **light**: `brightness` if `level` is reported, else `ColorMode.ONOFF` (⚠ VERIFY per firmware) | `auto_off` number; power/energy if present |
 | 74 | Hue | **light**: `HS` + `COLOR_TEMP` (kelvin 2200–6500, formula per API reference §5), brightness via `level`; `color_mode` from `hue_cmode` (0 → hs, 2 → color_temp) | |
-| 76 | Shutter relay | **cover** (`shutter`): open/close/stop/set_position (`level`). No tilt API is known | switch `slat_turning` (`shutter_turn`, cfg ✗); numbers `open_time`, `close_time` (s, 0..240), `slat_turn_time` (ms), all cfg ✗ |
+| 76 | Shutter relay | **cover** (`shutter`; ⚠ VERIFY on hardware that level 100 means fully open: the integration assumes it): open/close/stop/set_position (`level`). No tilt API is known | switch `slat_turning` (`shutter_turn`, cfg ✗); numbers `open_time`, `close_time` (s, 0..240), `slat_turn_time` (ms), all cfg ✗ |
 | 57 | Nuki | **lock**: locked/unlocked/open; `open` supported; retries as in the API reference §6; `status` text as diag sensor ✗ | optional door contact link (options flow) |
 | 52 | IR controller (UPIC) | **button** per learned mode (`appliance_<a>.mode_name_<n>`; name from the panel label, so `_attr_name` from data, not a translation) | button `query_leds` (diag ✗) |
 
@@ -192,4 +192,6 @@ replaces ioBroker's own web server on port 7000.
 | `sendTo('sendDoor'/'sendNuki')` | Admin-UI helpers; replaced by selectors in the options flow |
 | User-configurable poll time, `option_pollfaster` | HA rule: polling is not user-configurable. Tiered polling instead |
 | Writing the device `name` back to the panel | Renaming happens in HA; avoids accidental panel changes |
+| Power/energy sensors on types 24, 53 and 66 | ioBroker parses `PSM_POWER` tokens for them, but no capture or fixture shows these tokens on those types; only 48 and 50 are implemented (decision in D-28). Revisit with a capture |
+| Nuki `status` diagnostic sensor and door-contact link (`open` when unlocked and the door is open) | No Nuki capture exists (⚠ VERIFY the `nuki` field and its tokens); deferred until the owner has a Nuki to capture |
 | `send_notify` (free-text push-notification setting) | Panel-side notification config with no known value set; candidate for v1.x as a text entity |
