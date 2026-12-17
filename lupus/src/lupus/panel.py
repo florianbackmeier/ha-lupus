@@ -370,6 +370,15 @@ class LupusPanel:
         task.add_done_callback(self._flushes.discard)
         await task
 
+    def _device_observer(
+        self, device_id: str, read: Callable[[Device], Any]
+    ) -> Callable[[], Any]:
+        def observe() -> Any:
+            device = self._devices.get(device_id)
+            return None if device is None else read(device)
+
+        return observe
+
     def _mode_observer(self, area: int) -> Callable[[], Any]:
         def observe() -> Any:
             return None if self._status is None else self._status.areas[area - 1].mode
@@ -418,7 +427,10 @@ class LupusPanel:
         """Set a dimmer or shutter level in percent (debounced)."""
         self._device(device_id, LEVEL_TYPES)
         await self._debounced(
-            (device_id, "level"), commands.set_level(device_id, level), level
+            (device_id, "level"),
+            commands.set_level(device_id, level),
+            level,
+            self._device_observer(device_id, lambda device: device.level),
         )
 
     async def async_set_hue_color(
@@ -434,7 +446,12 @@ class LupusPanel:
             device.area, device.zone, hue_degrees, saturation_percent, auto_off_seconds
         )
         await self._debounced(
-            (device_id, "color"), command, (hue_degrees, saturation_percent)
+            (device_id, "color"),
+            command,
+            (hue_degrees, saturation_percent),
+            self._device_observer(
+                device_id, lambda device: (device.hue_degrees, device.saturation)
+            ),
         )
 
     async def async_set_color_temp(
@@ -445,13 +462,23 @@ class LupusPanel:
         command = commands.color_temp(
             device.area, device.zone, kelvin, auto_off_seconds
         )
-        await self._debounced((device_id, "color_temp"), command, kelvin)
+        await self._debounced(
+            (device_id, "color_temp"),
+            command,
+            kelvin,
+            self._device_observer(device_id, lambda device: device.color_temp_k),
+        )
 
     async def async_thermostat_setpoint(self, device_id: str, celsius: float) -> None:
         """Set the thermostat target temperature (debounced)."""
         self._device(device_id, frozenset({DeviceType.THERMOSTAT}))
         command = commands.thermostat_setpoint(device_id, celsius)
-        await self._debounced((device_id, "setpoint"), command, celsius)
+        await self._debounced(
+            (device_id, "setpoint"),
+            command,
+            celsius,
+            self._device_observer(device_id, lambda device: device.target_temperature),
+        )
 
     async def async_thermostat_mode(self, device_id: str, on: bool) -> None:
         """Switch the thermostat on or off."""
@@ -555,11 +582,15 @@ class LupusPanel:
         await self._tracked(self._send_immediate(command, None, None, None))
 
     async def _debounced(
-        self, key: PendingKey, command: Command, requested: Any
+        self,
+        key: PendingKey,
+        command: Command,
+        requested: Any,
+        observe: Callable[[], Any] | None = None,
     ) -> None:
         """Set the pending state now; send the last command after a quiet period."""
         self._ensure_open()
-        token = self._pending_states.set(key, requested)
+        token = self._pending_states.set(key, requested, observe)
         if self._debounce <= 0:
             await self._send_debounced(key, command, token)
             return
