@@ -4,6 +4,11 @@ Control and monitor a Lupus Electronics XT alarm panel (XT1 Plus, XT2, XT2 Plus,
 XT4 best effort) from Home Assistant. The integration talks to the panel's own web
 interface on your local network. There is no cloud account and no extra hardware.
 
+> **Open TODO:** publish the `lupus` library to PyPI (tag `lupus-v*`), then replace the
+> GitHub archive URL in `custom_components/lupus/manifest.json` `requirements` with
+> `lupus==<version>`. Until then the integration installs the library from this repository at a
+> pinned commit (`scripts/pin-library.sh` updates the pin after every library change).
+
 > **Status:** pre-release. It is tested against recorded panel data and a simulated panel;
 > hardware tests are still pending. Safety first: this controls an alarm system. Do not rely
 > on it as your only way to arm or disarm until you have tested it yourself.
@@ -58,12 +63,15 @@ The full mapping is in [`docs/device-mapping.md`](docs/device-mapping.md).
 Requires Home Assistant 2026.11 or newer.
 
 1. Install through HACS (custom repository until the integration is in the default list):
-   HACS → Integrations → menu → Custom repositories → add this repository as
-   *Integration*, then download **Lupus XT**.
-2. Restart Home Assistant.
+   HACS → Integrations → menu → Custom repositories → add
+   `https://github.com/florianbackmeier/ha-lupus` as *Integration*, then download **Lupus
+   Electronics XT**.
+2. Restart Home Assistant. The first start installs the `lupus` library from GitHub, so the
+   Home Assistant machine needs internet access to `github.com` once.
 3. Settings → Devices & services → Add integration → **Lupus Electronics XT**.
 
-Manual installation: copy `custom_components/lupus` into your configuration directory.
+Manual installation: copy `custom_components/lupus` into your configuration directory (the
+library is installed from GitHub on start, as above).
 
 **Before you start:**
 - If the ioBroker.lupusec adapter or another client polls the panel, stop it. The panel
