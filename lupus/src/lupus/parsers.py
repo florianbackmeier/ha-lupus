@@ -293,7 +293,12 @@ def _is_on(device_type: DeviceType, row: Mapping[str, Any], status: str) -> bool
 
 
 READING_TYPES = frozenset(
-    {DeviceType.TEMPERATURE, DeviceType.ROOM_SENSOR, DeviceType.LIGHT_SENSOR}
+    {
+        DeviceType.TEMPERATURE,
+        DeviceType.ROOM_SENSOR,
+        DeviceType.LIGHT_SENSOR,
+        DeviceType.THERMOSTAT,
+    }
 )
 _READINGS = (
     ("temperature", parse_temperature_c),
@@ -318,6 +323,100 @@ def _readings(device_type: DeviceType, status: str) -> dict[str, float]:
 def _alarm_reason(value: Any) -> str | None:
     text = _text(value).strip()
     return None if text in ("", "0", "1") else text
+
+
+_COLOR_MODES = {0: "hs", 2: "color_temp"}
+_LOCK_STATES = {0: "open", 1: "locked", 3: "unlocked"}
+_RESPONSE_KEYS = {
+    "sresp_button_123": "sresp_panic",
+    "sresp_button_456": "sresp_fire",
+    "sresp_button_789": "sresp_medical",
+    "sresp_emergency": "sresp_emergency",
+    "sresp_button_1": "sresp_button_1",
+    "sresp_button_2": "sresp_button_2",
+    "sresp_button_3": "sresp_button_3",
+    "sresp_button_4": "sresp_button_4",
+}
+_MODE_NAME = re.compile(r"(?:appliance_\d+\.)?mode_name_(\d+)$")
+_LEVEL_TYPES = frozenset({DeviceType.DIMMER, DeviceType.HUE, DeviceType.SHUTTER})
+
+
+def _pick(table: Mapping[int, str], raw: Any) -> str | None:
+    value = _to_int(raw)
+    return None if value is None else table.get(value)
+
+
+def _non_negative(raw: Any, convert: Any) -> Any:
+    value = _to_int(raw)
+    return None if value is None or value < 0 else convert(value)
+
+
+def _percent(raw: Any) -> int | None:
+    value = _to_int(raw)
+    return None if value is None or value < 0 else min(value, 100)
+
+
+def _scaled(raw: Any, convert: Any) -> Any:
+    value = _to_int(raw)
+    return None if value is None else convert(value)
+
+
+def _ir_modes(raw: Mapping[str, Any]) -> dict[int, str]:
+    modes: dict[int, str] = {}
+    for key, value in raw.items():
+        match = _MODE_NAME.match(key)
+        label = _text(value).strip()
+        if match and label:
+            modes[int(match.group(1))] = label
+    return modes
+
+
+def actuator_state(
+    device_type: DeviceType, raw: Mapping[str, Any], status: str
+) -> dict[str, Any]:
+    """Typed actuator and config state from a device's merged ``raw`` and status text.
+
+    Called after the list row is parsed and again after every form merge, so values that
+    only a form carries (run times, offsets, factors, responses) end up typed too.
+    """
+    state: dict[str, Any] = {}
+    if device_type in _LEVEL_TYPES:
+        state["level"] = _percent(raw.get("level"))
+    if device_type is DeviceType.HUE:
+        state["hue_degrees"] = _non_negative(raw.get("hue"), hue_to_degrees)
+        state["saturation"] = _non_negative(raw.get("sat"), saturation_to_percent)
+        ctemp = _to_int(raw.get("ctemp"))
+        state["color_temp_k"] = (
+            None if ctemp is None or ctemp < 0 else ctemp_to_kelvin(ctemp)
+        )
+        state["color_mode"] = _pick(_COLOR_MODES, raw.get("hue_cmode"))
+    if device_type is DeviceType.SHUTTER:
+        state["on_time"] = _scaled(raw.get("on_time"), on_off_time_from_raw)
+        state["off_time"] = _scaled(raw.get("off_time"), on_off_time_from_raw)
+        state["turn_time"] = _to_int(raw.get("turn_time"))
+        state["shutter_turn"] = _flag(raw.get("shutter_turn"))
+    if device_type is DeviceType.THERMOSTAT:
+        state["target_temperature"] = parse_setpoint_c(status)
+        state["valve_pct"] = parse_valve_pct(status)
+        state["thermostat_off"] = parse_thermostat_off(status)
+        state["thermostat_auto"] = parse_thermostat_auto(status)
+        state["temperature_offset"] = _scaled(
+            raw.get("thermo_offset"), thermo_offset_from_raw
+        )
+    if device_type is DeviceType.NUKI:
+        state["lock_state"] = _pick(_LOCK_STATES, raw.get("nuki"))
+    if device_type is DeviceType.IR_CONTROLLER:
+        state["ir_modes"] = _ir_modes(raw)
+    if device_type is DeviceType.ELECTRIC_METER:
+        state["meter_factor"] = _to_int(raw.get("factor"))
+    state["always_off"] = _flag(raw.get("always_off"))
+    state["latch_report"] = _flag(raw.get("schar_latch_rpt"))
+    state["responses"] = {
+        name: value
+        for name, key in _RESPONSE_KEYS.items()
+        if (value := _to_int(raw.get(key))) is not None
+    }
+    return state
 
 
 def _active(row: Mapping[str, Any]) -> bool | None:
@@ -366,6 +465,7 @@ def _parse_device(row: Mapping[str, Any]) -> Device | None:
         readings=_readings(device_type, status),
         alarm_reason=_alarm_reason(alarm_status),
         raw_status=status,
+        **actuator_state(device_type, row, status),
     )
 
 

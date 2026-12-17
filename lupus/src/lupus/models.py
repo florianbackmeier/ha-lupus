@@ -137,11 +137,35 @@ class Device:
     alarm_reason: str | None = None
     raw_status: str = ""
     last_log: LogEntry | None = None
+    # Actuator state (Phase 4), derived from ``raw`` and ``raw_status`` by
+    # parsers.actuator_state.
+    level: int | None = None
+    hue_degrees: int | None = None
+    saturation: int | None = None
+    color_temp_k: int | None = None
+    color_mode: str | None = None
+    on_time: float | None = None
+    off_time: float | None = None
+    turn_time: int | None = None
+    shutter_turn: bool | None = None
+    target_temperature: float | None = None
+    valve_pct: float | None = None
+    thermostat_off: bool | None = None
+    thermostat_auto: bool | None = None
+    temperature_offset: float | None = None
+    lock_state: str | None = None
+    ir_modes: Mapping[int, str] = field(default_factory=dict, hash=False)
+    meter_factor: int | None = None
+    always_off: bool | None = None
+    latch_report: bool | None = None
+    responses: Mapping[str, int] = field(default_factory=dict, hash=False)
 
     def __post_init__(self) -> None:
         """Freeze a copy of ``raw`` so later changes to the source do not leak in."""
         object.__setattr__(self, "raw", MappingProxyType(dict(self.raw)))
         object.__setattr__(self, "readings", MappingProxyType(dict(self.readings)))
+        object.__setattr__(self, "ir_modes", MappingProxyType(dict(self.ir_modes)))
+        object.__setattr__(self, "responses", MappingProxyType(dict(self.responses)))
 
 
 class LogCategory(StrEnum):

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from .models import Device, LogEntry
+from .parsers import actuator_state
 
 _LOGGER = logging.getLogger("lupus")
 GAP_THRESHOLD = 10
@@ -33,7 +34,8 @@ def _overlay(base: Device, later: Device) -> Device:
         changes["rssi"] = later.rssi
         changes["reachable"] = later.reachable
     changes["raw"] = {**base.raw, **later.raw}
-    return replace(base, **changes)
+    merged = replace(base, **changes)
+    return replace(merged, **actuator_state(merged.type, merged.raw, merged.raw_status))
 
 
 def merge_device_lists(*lists: Sequence[Device]) -> dict[str, Device]:
@@ -51,7 +53,12 @@ def merge_device_lists(*lists: Sequence[Device]) -> dict[str, Device]:
 def merge_form(device: Device, form: Mapping[str, Any]) -> Device:
     """Add form keys the list row does not have; list values win."""
     extra = {key: value for key, value in form.items() if key not in device.raw}
-    return replace(device, raw={**device.raw, **extra})
+    raw = {**device.raw, **extra}
+    return replace(
+        device,
+        raw=raw,
+        **actuator_state(device.type, raw, device.raw_status),
+    )
 
 
 def _is_newer(entry: LogEntry, current: LogEntry) -> bool:
