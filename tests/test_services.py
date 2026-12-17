@@ -455,3 +455,26 @@ async def test_privacy(
         assert secret not in logs
         assert secret not in states
         assert secret not in rendered
+
+
+async def test_removing_the_entry_drops_its_rate_limit_state(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    fake_panel: FakePanel,
+    hass_admin_user: User,
+) -> None:
+    await send(hass, loaded.entry_id, hass_admin_user)
+    assert loaded.entry_id in hass.data[DOMAIN]
+
+    await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+
+    assert loaded.entry_id not in hass.data.get(DOMAIN, {})
+    again = MockConfigEntry(
+        domain=DOMAIN, entry_id=loaded.entry_id, data=entry_data(fake_panel.host)
+    )
+    await load(hass, again)
+    assert await send(hass, again.entry_id, hass_admin_user) == {
+        "result": "sent",
+        "provider": "sim",
+    }

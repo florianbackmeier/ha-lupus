@@ -10,7 +10,15 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from .models import ArmMode, Camera, Device, DeviceType, LogEntry, PanelStatus
+from .models import (
+    ArmMode,
+    Camera,
+    Device,
+    DeviceType,
+    LogCategory,
+    LogEntry,
+    PanelStatus,
+)
 
 # Digit runs are bounded and anchored so int() cannot hit Python's digit limit and
 # [^{}] keeps the search linear on inputs that repeat "{WEB_MSG_".
@@ -284,6 +292,12 @@ def _is_on(device_type: DeviceType, row: Mapping[str, Any], status: str) -> bool
     return False if "{WEB_MSG_PSS_OFF}" in status else None
 
 
+def _active(row: Mapping[str, Any]) -> bool | None:
+    """Whether ``status_ex`` is non-zero; ``None`` when the row has none."""
+    raw = row.get("status_ex")
+    return None if raw is None else str(raw) not in ("0", "")
+
+
 def _parse_device(row: Mapping[str, Any]) -> Device | None:
     device_id = _first(row, "id", "sid")
     if device_id is None:
@@ -319,6 +333,8 @@ def _parse_device(row: Mapping[str, Any]) -> Device | None:
         power_w=parse_power_w(status) if metered else None,
         energy_kwh=parse_energy_kwh(status) if metered else None,
         raw=row,
+        active=_active(row),
+        version=_text(row.get("ver")) or None,
     )
 
 
@@ -350,6 +366,44 @@ def _log_time(raw: Any) -> datetime | None:
     return None
 
 
+_LOG_TOKEN = re.compile(r"\{(?:LOG|WEB)_MSG_([A-Z0-9_]+)\}")
+
+
+def _token_category(name: str) -> LogCategory | None:
+    # Whole-token comparisons: "ARM" is a substring of "DISARM" and "ALARM".
+    if name == "DISARM":
+        return LogCategory.DISARM
+    if name == "ARM":
+        return LogCategory.ARM
+    if name == "ALARM":
+        return LogCategory.ALARM
+    if name.startswith("TAMPER"):
+        return LogCategory.TAMPER
+    if name.startswith("BATTERY") or name.endswith("_LB"):
+        return LogCategory.BATTERY
+    if name.startswith("AC_"):
+        return LogCategory.POWER
+    if name.startswith(("DC_", "DL_")):
+        return LogCategory.CONTACT
+    return None
+
+
+def classify_log_row(action: str, message: str) -> LogCategory:
+    """Category of a log row: the action token decides, the message is the fallback.
+
+    ⚠ VERIFY the arm, disarm, tamper and power tokens: the real capture has none.
+    """
+    for text in (action, message):
+        for name in _LOG_TOKEN.findall(text):
+            category = _token_category(name)
+            if category is not None:
+                return category
+    # A bare trigger is an alarm only when the row names no action of its own.
+    if not action and "{LOG_MSG_TRIGGER}" in message:
+        return LogCategory.ALARM
+    return LogCategory.OTHER
+
+
 def parse_log_rows(body: Any) -> list[LogEntry]:
     """Parse ``logsGet`` in the order received."""
     rows = _mapping(body).get("logrows")
@@ -361,6 +415,7 @@ def parse_log_rows(body: Any) -> list[LogEntry]:
             continue
         match = _LOG_SOURCE.search(_text(row.get("source")))
         message = _text(row.get("msg"))
+        action = _text(row.get("action"))
         entries.append(
             LogEntry(
                 time=_log_time(row.get("log_time")),
@@ -368,6 +423,8 @@ def parse_log_rows(body: Any) -> list[LogEntry]:
                 zone=int(match.group(2)) if match else None,
                 message=message,
                 raw_text=message,
+                action=action,
+                category=classify_log_row(action, message),
             )
         )
     return entries

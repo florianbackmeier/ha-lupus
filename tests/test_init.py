@@ -4,9 +4,12 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lupus import PLATFORMS, LupusData
@@ -22,6 +25,7 @@ from lupus.models import ArmMode
 from lupus.testing import FakePanel
 
 from .conftest import DOMAIN, PASSWORD, USERNAME, WRONG_PASSWORD, entry_data
+from .helpers import save_options, set_sensors, tick
 from .test_harness import basic
 
 
@@ -240,18 +244,184 @@ async def test_unload_shuts_the_panel_down_then_logs_out(
     assert list(fake_panel.writes) == []
 
 
-async def test_options_update_reloads_entry(
-    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+async def test_saving_options_reloads_the_entry_exactly_once(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Changing the options sets the entry up a second time."""
+    """The options flow is a reload flow; there is no update listener on top of it."""
     await setup_entry(hass, mock_config_entry)
     assert logged(fake_panel).count(("GET", "tokenGet")) == 1
 
-    hass.config_entries.async_update_entry(mock_config_entry, options={"code": "1234"})
-    await hass.async_block_till_done()
+    await save_options(hass, mock_config_entry, code="1234")
 
     assert mock_config_entry.state is ConfigEntryState.LOADED
     assert logged(fake_panel).count(("GET", "tokenGet")) == 2
+    assert mock_config_entry.update_listeners == []
+    assert "update listener" not in caplog.text
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_options_flow_without_changes_does_not_reload(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, mock_config_entry)
+    await save_options(hass, mock_config_entry)
+    before = logged(fake_panel).count(("GET", "tokenGet"))
+
+    await save_options(hass, mock_config_entry)
+
+    assert logged(fake_panel).count(("GET", "tokenGet")) == before
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+def test_config_schema_rejects_yaml_setup(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    from custom_components.lupus import CONFIG_SCHEMA
+
+    assert CONFIG_SCHEMA({}) == {}
+    assert CONFIG_SCHEMA({"other": 1}) == {"other": 1}
+    assert "does not support YAML setup" not in caplog.text
+
+    assert CONFIG_SCHEMA({DOMAIN: {}}) == {DOMAIN: {}}
+
+    assert "does not support YAML setup" in caplog.text
+    assert ir.async_get(hass).async_get_issue(
+        "homeassistant", f"config_entry_only_{DOMAIN}"
+    )
+
+
+async def test_yaml_key_is_reported_when_home_assistant_sets_the_domain_up(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    await async_setup_component(hass, DOMAIN, {DOMAIN: {"x": 1}})
+
+    assert "does not support YAML setup" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("fault", "state"),
+    [
+        pytest.param(500, ConfigEntryState.SETUP_RETRY, id="response-error-retries"),
+        pytest.param(401, ConfigEntryState.SETUP_ERROR, id="auth-error-fails"),
+    ],
+)
+async def test_failed_first_refresh_shuts_the_panel_down_and_logs_out(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    fault: int,
+    state: ConfigEntryState,
+) -> None:
+    original = LupusPanel.async_shutdown
+    fake_panel.fail_endpoint("panelCondGet", fault, times=5)
+    mock_config_entry.add_to_hass(hass)
+
+    with patch.object(
+        LupusPanel, "async_shutdown", autospec=True, side_effect=original
+    ) as shutdown:
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is state
+    shutdown.assert_awaited_once()
+    assert logged(fake_panel)[-1] == ("GET", "logout")
+    assert fake_panel.max_concurrent == 1
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+def stored_ids(entry: MockConfigEntry) -> list[str] | None:
+    ids: list[str] | None = entry.data.get("device_ids")
+    return ids
+
+
+async def test_the_first_poll_fills_an_empty_device_id_set(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    assert "device_ids" not in mock_config_entry.data
+
+    await setup_entry(hass, mock_config_entry)
+
+    assert stored_ids(mock_config_entry) == ["dev-1", "dev-2", "dev-3"]
+    assert logged(fake_panel).count(("GET", "tokenGet")) == 1  # updated, not reloaded
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_a_stale_device_id_set_is_replaced_without_a_reload(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=entry_data(fake_panel.host) | {"device_ids": ["old-1", "dev-2"]},
+    )
+
+    await setup_entry(hass, entry)
+
+    assert stored_ids(entry) == ["dev-1", "dev-2", "dev-3"]
+    assert logged(fake_panel).count(("GET", "tokenGet")) == 1
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_new_device_updates_the_stored_ids_once(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    from .helpers import sensor_row
+
+    await setup_entry(hass, mock_config_entry)
+    with patch.object(
+        hass.config_entries,
+        "async_update_entry",
+        wraps=hass.config_entries.async_update_entry,
+    ) as update:
+        set_sensors(fake_panel, add=[sensor_row("dev-9", 9)])
+        for _ in range(4):
+            await tick(hass, freezer)
+
+    assert stored_ids(mock_config_entry) == ["dev-1", "dev-2", "dev-3", "dev-9"]
+    assert update.call_count == 1
+    assert logged(fake_panel).count(("GET", "tokenGet")) == 1
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_unchanged_device_ids_cause_no_entry_updates(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_entry(hass, mock_config_entry)
+    with patch.object(
+        hass.config_entries,
+        "async_update_entry",
+        wraps=hass.config_entries.async_update_entry,
+    ) as update:
+        for _ in range(4):
+            await tick(hass, freezer)
+
+    assert update.call_count == 0
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_an_empty_live_device_set_never_replaces_the_stored_one(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_entry(hass, mock_config_entry)
+    before = stored_ids(mock_config_entry)
+
+    fake_panel.set_response("deviceListGet", {"senrows": [], "unixtime": 0})
+    fake_panel.set_response("deviceListPSSGet", {"pssrows": []})
+    for _ in range(4):
+        await tick(hass, freezer)
+
+    assert before == ["dev-1", "dev-2", "dev-3"]
+    assert stored_ids(mock_config_entry) == before
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 

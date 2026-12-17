@@ -2,7 +2,8 @@
 
 import importlib
 from collections.abc import Iterator
-from unittest.mock import patch
+from datetime import UTC, datetime
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -22,6 +23,8 @@ from pytest_homeassistant.common import (
 )
 from syrupy.assertion import SnapshotAssertion
 
+from lupus import LupusPanel
+from lupus.models import LogEntry
 from lupus.testing import FakePanel
 
 from .helpers import (
@@ -42,6 +45,19 @@ EVENT = "event"
 KEY = "panel_log"
 TRIGGER = "{LOG_MSG_TRIGGER}"
 UNKNOWN_TEXT = "{LOG_MSG_NOT_A_KNOWN_CATEGORY}"
+LOW_BATTERY_ACTION = "{LOG_MSG_DEVICE_LB}"
+UNKNOWN_ACTION = "{LOG_MSG_NOT_A_KNOWN_ACTION}"
+DEVICE_NAME = "Kitchen window of the Example family"
+CATEGORIES = (
+    "alarm",
+    "arm",
+    "disarm",
+    "tamper",
+    "contact",
+    "battery",
+    "power",
+    "other",
+)
 BASELINE = ("2026-12-15 10:00:00", "{WEB_MSG_DC_OPEN}")
 
 
@@ -119,10 +135,10 @@ async def test_the_first_poll_fires_nothing(
 
 
 @pytest.mark.parametrize(
-    ("message", "event_type"),
+    ("message", "action", "event_type"),
     [
-        pytest.param(TRIGGER, "alarm", id="trigger"),
-        pytest.param(UNKNOWN_TEXT, "other", id="unknown-category"),
+        pytest.param(TRIGGER, LOW_BATTERY_ACTION, "battery", id="low-battery-action"),
+        pytest.param(TRIGGER, UNKNOWN_ACTION, "other", id="unknown-action"),
     ],
 )
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
@@ -132,6 +148,7 @@ async def test_a_new_row_fires_one_event_with_its_type(
     mock_config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
     message: str,
+    action: str,
     event_type: str,
 ) -> None:
     await load(hass, mock_config_entry)
@@ -139,7 +156,7 @@ async def test_a_new_row_fires_one_event_with_its_type(
     changes = async_capture_events(hass, EVENT_STATE_CHANGED)
 
     fake_panel.set_response(
-        "logsGet", log_rows(("2026-12-15 10:00:05", message), BASELINE)
+        "logsGet", log_rows(("2026-12-15 10:00:05", message, action), BASELINE)
     )
     await tick(hass, freezer, 60)
 
@@ -166,7 +183,11 @@ async def test_twelve_new_rows_in_one_cycle_fire_in_order_oldest_first(
     entity_id = registry_entry(hass, mock_config_entry, EVENT, KEY).entity_id
     changes = async_capture_events(hass, EVENT_STATE_CHANGED)
     new = [
-        (f"2026-12-15 10:01:{n:02d}", TRIGGER if n % 2 else UNKNOWN_TEXT)
+        (
+            f"2026-12-15 10:01:{n:02d}",
+            TRIGGER,
+            LOW_BATTERY_ACTION if n % 2 else UNKNOWN_ACTION,
+        )
         for n in range(1, 13)
     ]
 
@@ -177,7 +198,7 @@ async def test_twelve_new_rows_in_one_cycle_fire_in_order_oldest_first(
         c.data["new_state"].attributes["event_type"]
         for c in changes
         if c.data["entity_id"] == entity_id
-    ] == ["alarm", "other"] * 6
+    ] == ["battery", "other"] * 6
     await unload(hass, mock_config_entry)
 
 
@@ -249,7 +270,7 @@ async def test_a_row_after_the_restart_fires_again(
         c.data["new_state"].attributes["event_type"]
         for c in changes
         if c.data["entity_id"] == entity_id
-    ] == ["alarm"]
+    ] == ["battery"]
     await unload(hass, mock_config_entry)
 
 
@@ -286,4 +307,85 @@ async def test_every_translation_key_exists_in_en_and_de(
 
     assert KEY in keys
     assert_translated(EVENT, keys)
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_event_types_are_exactly_the_log_categories(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    await load(hass, mock_config_entry)
+    registered = registry_entry(hass, mock_config_entry, EVENT, KEY)
+
+    event_types = get_state(hass, registered.entity_id).attributes["event_types"]
+
+    assert sorted(event_types) == sorted(CATEGORIES)
+    await unload(hass, mock_config_entry)
+
+
+def log_entry(category: str, action: str) -> LogEntry:
+    """A library log row; the text embeds a device name like the real panel's."""
+    from lupus import LogCategory
+
+    return LogEntry(
+        time=datetime(2026, 12, 15, 10, 0, 5, tzinfo=UTC),
+        area=1,
+        zone=7,
+        message=f"{action} {DEVICE_NAME}",
+        raw_text=f"{action} {DEVICE_NAME}",
+        action=action,
+        category=LogCategory(category),
+    )
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_event_type_is_the_log_entry_category_and_data_is_minimal(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    category: str,
+) -> None:
+    """The type is ``LogEntry.category``; the data holds the action token, no text."""
+    await load(hass, mock_config_entry)
+    entity_id = registry_entry(hass, mock_config_entry, EVENT, KEY).entity_id
+    action = f"{{LOG_MSG_SYNTHETIC_{category.upper()}}}"
+    rows = (log_entry(category, action),)
+
+    with patch.object(
+        LupusPanel, "new_log_entries", new_callable=PropertyMock, return_value=rows
+    ):
+        await tick(hass, freezer, 60)
+
+    attributes = get_state(hass, entity_id).attributes
+    assert attributes["event_type"] == category
+    assert {k: attributes[k] for k in ("area", "zone", "message_key")} == {
+        "area": 1,
+        "zone": 7,
+        "message_key": action,
+    }
+    assert "message" not in attributes
+    assert DEVICE_NAME not in repr(dict(attributes))
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_a_low_battery_row_fires_battery_not_alarm(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The real panel logs a trigger text under the low-battery action (capture)."""
+    await load(hass, mock_config_entry)
+    entity_id = registry_entry(hass, mock_config_entry, EVENT, KEY).entity_id
+
+    fake_panel.set_response(
+        "logsGet", log_rows(("2026-12-15 10:00:05", TRIGGER), BASELINE)
+    )
+    await tick(hass, freezer, 60)
+
+    attributes = get_state(hass, entity_id).attributes
+    assert attributes["event_type"] == "battery"
+    assert attributes["message_key"] == LOW_BATTERY_ACTION
     await unload(hass, mock_config_entry)

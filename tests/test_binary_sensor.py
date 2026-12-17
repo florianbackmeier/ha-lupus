@@ -14,11 +14,13 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
+import custom_components.lupus as lupus_init
 from custom_components.lupus.entity import device_identifier, panel_identifier
 from lupus.testing import FakePanel
 
 from .helpers import (
     FULL,
+    MISSING,
     assert_translated,
     get_state,
     has_entity,
@@ -341,7 +343,8 @@ async def test_device_registry_entries(
     assert device is not None
     assert device.name == "Device 1"
     assert device.model == library_device.type_name
-    assert device.sw_version == "1.2.3"
+    assert library_device.version == "1.2.3"
+    assert device.sw_version == library_device.version
     assert device.via_device_id == panel.id
     assert device.config_entry_id == mock_config_entry.entry_id
     await unload(hass, mock_config_entry)
@@ -411,11 +414,12 @@ async def test_a_new_device_appears_without_a_reload(
 ) -> None:
     await load(hass, mock_config_entry)
     assert not has_entity(hass, mock_config_entry, BS, None, "dev-9")
-    reloads: list[str] = []
-    mock_config_entry.add_update_listener(lambda *_: reloads.append("reload"))
-
-    set_sensors(fake_panel, add=[sensor_row("dev-9", 9)])
-    await tick(hass, freezer)
+    with patch(
+        "custom_components.lupus.async_setup_entry",
+        wraps=lupus_init.async_setup_entry,
+    ) as reloads:
+        set_sensors(fake_panel, add=[sensor_row("dev-9", 9)])
+        await tick(hass, freezer)
 
     assert state_of(hass, mock_config_entry, BS, None, "dev-9") == "off"
     assert has_entity(hass, mock_config_entry, BS, "battery", "dev-9")
@@ -423,7 +427,7 @@ async def test_a_new_device_appears_without_a_reload(
         device_identifier(mock_config_entry.entry_id, "dev-9"),
         mock_config_entry.entry_id,
     )
-    assert reloads == []
+    assert reloads.await_count == 0
     await unload(hass, mock_config_entry)
 
 
@@ -463,4 +467,151 @@ async def test_every_translation_key_exists_in_en_and_de(
 
     assert set(PANEL_KEYS) <= keys
     assert_translated(BS, keys)
+    await unload(hass, mock_config_entry)
+
+
+NEW_DETECTORS = [
+    pytest.param(12, "gas", None, None, id="gas"),
+    pytest.param(13, "carbon_monoxide", None, None, id="carbon-monoxide"),
+    pytest.param(14, "smoke", None, None, id="smoke-v2"),
+    pytest.param(19, "safety", "glass_break", None, id="glass-break-19"),
+    pytest.param(39, "safety", "glass_break", None, id="glass-break-39"),
+    pytest.param(21, "safety", None, None, id="medical-alarm"),
+    pytest.param(22, "safety", None, EntityCategory.DIAGNOSTIC, id="status-indicator"),
+    pytest.param(45, "safety", None, EntityCategory.DIAGNOSTIC, id="siren-indoor"),
+    pytest.param(23, "safety", None, EntityCategory.DIAGNOSTIC, id="siren-23"),
+    pytest.param(46, "safety", None, EntityCategory.DIAGNOSTIC, id="siren-46"),
+    pytest.param(58, "heat", None, None, id="heat"),
+]
+
+
+@pytest.mark.parametrize(
+    ("device_type", "device_class", "key", "category"), NEW_DETECTORS
+)
+async def test_new_primary_detector_registration(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    device_type: int,
+    device_class: str,
+    key: str | None,
+    category: EntityCategory | None,
+) -> None:
+    set_sensors(fake_panel, add=[sensor_row("dev-9", device_type)])
+    await load(hass, mock_config_entry)
+
+    primary = registry_entry(hass, mock_config_entry, BS, key, "dev-9")
+
+    assert primary.original_device_class == device_class
+    assert primary.entity_category == category
+    assert primary.has_entity_name is True
+    assert not has_entity(hass, mock_config_entry, BS, "alarm", "dev-9")
+    await unload(hass, mock_config_entry)
+
+
+def test_new_translation_keys_are_translated() -> None:
+    assert_translated(BS, {"glass_break", "alarm"})
+
+
+@pytest.mark.parametrize(
+    ("device_type", "fields", "expected"),
+    [
+        pytest.param(9, {"alarm_status": 1, "status_ex": 0}, "on", id="alarm-wins"),
+        pytest.param(
+            9, {"alarm_status": 0, "status_ex": 1}, "off", id="alarm-not-active"
+        ),
+        pytest.param(
+            9, {"alarm_status": MISSING, "status_ex": 1}, "on", id="fallback-active"
+        ),
+        pytest.param(
+            9, {"alarm_status": MISSING, "status_ex": 0}, "off", id="fallback-idle"
+        ),
+        pytest.param(14, {"alarm_status": 1, "status_ex": 0}, "on", id="smoke-alarm"),
+        pytest.param(
+            12, {"alarm_status": MISSING, "status_ex": 1}, "on", id="gas-active"
+        ),
+        pytest.param(58, {"alarm_status": 0, "status_ex": 0}, "off", id="heat-quiet"),
+        pytest.param(
+            4, {"alarm_status": 1, "status_ex": 0}, "off", id="door-ignores-alarm"
+        ),
+        pytest.param(
+            4, {"alarm_status": 0, "status_ex": 1}, "on", id="door-uses-active"
+        ),
+    ],
+)
+async def test_detector_state_uses_alarm_then_active(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    device_type: int,
+    fields: dict[str, Any],
+    expected: str,
+) -> None:
+    set_sensors(fake_panel, add=[sensor_row("dev-9", device_type, **fields)])
+    await load(hass, mock_config_entry)
+
+    assert state_of(hass, mock_config_entry, BS, None, "dev-9") == expected
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize(
+    ("device_type", "category"),
+    [
+        pytest.param(26, EntityCategory.DIAGNOSTIC, id="repeater"),
+        pytest.param(81, None, id="smart-switch"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("alarm_status", "expected"),
+    [pytest.param(0, "off", id="quiet"), pytest.param(1, "on", id="alarm")],
+)
+async def test_repeater_and_smart_switch_only_get_an_alarm_entity(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    device_type: int,
+    category: EntityCategory | None,
+    alarm_status: int,
+    expected: str,
+) -> None:
+    set_sensors(
+        fake_panel,
+        add=[sensor_row("dev-9", device_type, alarm_status=alarm_status)],
+    )
+    await load(hass, mock_config_entry)
+
+    registered = registry_entry(hass, mock_config_entry, BS, "alarm", "dev-9")
+
+    assert registered.original_device_class == "safety"
+    assert registered.entity_category == category
+    assert not has_entity(hass, mock_config_entry, BS, None, "dev-9")
+    assert state_of(hass, mock_config_entry, BS, "alarm", "dev-9") == expected
+    assert_translated(BS, {"alarm"})
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("panel_fixture", [FULL])
+async def test_smart_switch_of_the_full_fixture_has_an_alarm_entity(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    await load(hass, mock_config_entry)
+
+    assert has_entity(hass, mock_config_entry, BS, "alarm", "syn-13")
+    assert not has_entity(hass, mock_config_entry, BS, None, "syn-13")
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("panel_fixture", ["XT2_0.0.3.5L"])
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "only_binary_sensor")
+async def test_snapshot_real_xt2_capture(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """Door contacts (4), smoke detectors (11) and shock sensors (93) of a real XT2."""
+    await load(hass, mock_config_entry)
+    await read_all_forms(hass, mock_config_entry)
+
+    await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
     await unload(hass, mock_config_entry)

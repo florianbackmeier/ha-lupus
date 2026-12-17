@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from types import MappingProxyType
 from typing import Any, Self
 
@@ -30,17 +30,17 @@ class DeviceType(IntEnum):
     GAS = 12
     CARBON_MONOXIDE = 13
     SMOKE_HEAT_V2 = 14
-    KEYPAD = 17
+    KEYPAD_OUTDOOR = 17
     GLASS_BREAK = 19
     TEMPERATURE = 20
     MEDICAL_ALARM = 21
-    SIREN_INDOOR = 22
+    STATUS_INDICATOR = 22
     SIREN = 23
     POWER_SWITCH = 24
     REPEATER = 26
-    KEYPAD_OUTDOOR = 37
+    KEYPAD = 37
     GLASS_BREAK_V2 = 39
-    STATUS_INDICATOR = 45
+    SIREN_INDOOR = 45
     SIREN_OUTDOOR = 46
     POWER_SWITCH_METER = 48
     ELECTRIC_METER = 50
@@ -130,10 +130,25 @@ class Device:
     energy_kwh: float | None
     raw: Mapping[str, Any] = field(compare=False, hash=False, default_factory=dict)
     logmsg: str | None = None
+    active: bool | None = None
+    version: str | None = None
 
     def __post_init__(self) -> None:
         """Freeze a copy of ``raw`` so later changes to the source do not leak in."""
         object.__setattr__(self, "raw", MappingProxyType(dict(self.raw)))
+
+
+class LogCategory(StrEnum):
+    """What kind of event a log row records."""
+
+    ALARM = "alarm"
+    ARM = "arm"
+    DISARM = "disarm"
+    TAMPER = "tamper"
+    CONTACT = "contact"
+    BATTERY = "battery"
+    POWER = "power"
+    OTHER = "other"
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +160,8 @@ class LogEntry:
     zone: int | None
     message: str
     raw_text: str
+    action: str = ""
+    category: LogCategory = LogCategory.OTHER
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,7 +12,7 @@ from custom_components.lupus.code import hash_code
 from lupus.testing import FakePanel
 
 from .conftest import DOMAIN, PASSWORD, USERNAME
-from .helpers import load, unload
+from .helpers import load, save_options, unload
 
 
 def issue_id(entry: MockConfigEntry) -> str:
@@ -51,10 +51,7 @@ async def test_issue_deleted_when_code_is_set(
 ) -> None:
     await load(hass, mock_config_entry)
     assert get_issue(hass, mock_config_entry) is not None
-    hass.config_entries.async_update_entry(
-        mock_config_entry, options={"code": hash_code("1234")}
-    )
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await save_options(hass, mock_config_entry, code="1234")
     assert get_issue(hass, mock_config_entry) is None
 
 
@@ -62,8 +59,7 @@ async def test_issue_comes_back_when_code_is_removed(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry
 ) -> None:
     await load(hass, mock_config_entry, {"code": hash_code("1234")})
-    hass.config_entries.async_update_entry(mock_config_entry, options={})
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await save_options(hass, mock_config_entry, remove_code=True)
     assert get_issue(hass, mock_config_entry) is not None
 
 

@@ -37,14 +37,16 @@
         "data_description": {
           "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
-          "verify_ssl": "Check the panel's HTTPS certificate."
+          "verify_ssl": "Check the panel's HTTPS certificate.",
+          "password": "Leave empty to keep the current password."
         }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "invalid_host": "Enter only a host name or IP address, optionally with a port"
     },
     "abort": {
       "already_configured": "This panel is already configured",
@@ -62,10 +64,12 @@
           "home1": "Home 1",
           "home2": "Home 2",
           "home3": "Home 3",
-          "code": "Alarm code"
+          "code": "Alarm code",
+          "remove_code": "Remove the alarm code"
         },
         "data_description": {
-          "code": "4 to 8 digits. Leave empty to remove the code."
+          "code": "Leave empty to keep the current code. 4 to 8 digits.",
+          "remove_code": "Tick to delete the stored code; anyone with access to Home Assistant can then disarm without a code."
         }
       }
     },
@@ -121,6 +125,9 @@
     },
     "sms_rate_limited": {
       "message": "Too many text messages: one every 10 seconds and five per hour are allowed"
+    },
+    "code_locked": {
+      "message": "Too many wrong codes. Try again later."
     }
   },
   "entity": {
@@ -159,6 +166,9 @@
       },
       "alarm": {
         "name": "Alarm"
+      },
+      "glass_break": {
+        "name": "Glass break"
       }
     },
     "sensor": {

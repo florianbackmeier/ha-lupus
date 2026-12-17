@@ -1,6 +1,6 @@
 """The Lupus Electronics XT integration."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -14,14 +14,18 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.typing import ConfigType
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 from lupus import LupusClient, LupusPanel
 
-from .services import async_setup_services
+from .code import CodeLock
 from .const import CONF_CODE, DOMAIN, MANUFACTURER
-from .entity import PANEL_NAME, panel_identifier
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
+from .entity import PANEL_NAME, panel_identifier
+from .services import async_setup_services
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.ALARM_CONTROL_PANEL,
@@ -39,6 +43,7 @@ class LupusData:
     panel: LupusPanel
     fast: LupusFastCoordinator
     slow: LupusSlowCoordinator
+    code_lock: CodeLock = field(default_factory=CodeLock)
 
 
 type LupusConfigEntry = ConfigEntry[LupusData]
@@ -72,7 +77,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
         name=PANEL_NAME,
         manufacturer=MANUFACTURER,
     )
-    await fast.async_config_entry_first_refresh()
+    try:
+        await fast.async_config_entry_first_refresh()
+    except BaseException:
+        # HA retries setup; without this every attempt would leave a panel session open.
+        await panel.async_shutdown()
+        await client.logout()
+        raise
     # The slow cycle reads many forms; it must not delay setup or fail it.
     entry.async_create_background_task(
         hass, slow.async_refresh(), "lupus slow first refresh"
@@ -81,7 +92,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     entry.async_on_unload(
         panel.add_listener(lambda _event: fast.async_update_listeners())
     )
-    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    # Coordinators only poll while listened to, and every slow-cycle entity can be
+    # disabled (the log event is by default).
+    entry.async_on_unload(slow.async_add_listener(lambda: None))
 
     _update_code_issue(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -111,10 +124,7 @@ def _update_code_issue(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
 async def async_remove_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
     """Remove what the entry created outside its own registries."""
     ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
-
-
-async def _async_reload(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bool:

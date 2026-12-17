@@ -3,14 +3,14 @@
 This is the target design for parity with ioBroker.lupusec, plus what Home Assistant can do
 better. Each row is one entity. The `reviewer` agent with scope `parity` (`.claude/agents/reviewer.md`)
 checks the implementation against this file. If a row is deliberately not implemented, it
-moves to §6 with a reason.
+moves to §8 with a reason.
 
 Legend: **Cat** = entity category (`–` primary, `cfg` config, `diag` diagnostic).
 **Def** = enabled by default (✓/✗). **Name** = `translation_key`; `None` means the entity
 takes the device name (the main feature of the device). Units use HA constants.
 
-All entities: `has_entity_name = True`; unique ID = `<panel_uid>_<device_id>_<key>`.
-Each Lupus device is one HA device with identifier `(DOMAIN, f"{panel_uid}_{device_id}")`
+All entities: `has_entity_name = True`; unique ID = `<entry_id>_<device_id>_<key>` (D-19: the panel has no UID).
+Each Lupus device is one HA device with identifier `(DOMAIN, f"{entry_id}_{device_id}")`
 and `via_device` = panel. Area 1 and area 2 are not devices.
 
 **Device lifecycle.**
@@ -39,9 +39,9 @@ Entities only read the effective state; the integration has no timers of its own
 | `interference_ok` | binary_sensor | `radio_interference` | `problem` | diag | ✓ |
 | `sig_gsm_ok` | binary_sensor | `gsm_signal` | `problem` (on = no signal) | diag | ✗ |
 | `rssi` | sensor | `signal_strength` | no unit, 0..9, `measurement` (GSM? ⚠ VERIFY, API ref §8.13) | diag | ✗ |
-| `logsGet` rows | event | `panel_log` | fixed event types mapped from log categories, unknown → `other` (⚠ VERIFY categories). Dedup rules in §1.2 | diag | ✗ |
+| `logsGet` rows | event | `panel_log` | `event_type` is the library's `LogCategory` (alarm, arm, disarm, tamper, contact, battery, power, other), classified from the row's `action` token first, then `msg`; data holds only `area`, `zone`, `message_key` (the action token; the raw message embeds device names). Only `{LOG_MSG_DEVICE_LB}`/`FAULT_DEV_LB` (battery) are confirmed by a capture; arm, disarm, tamper, power and contact tokens are ⚠ VERIFY. Dedup rules in §1.2 | diag | ✗ |
 | SMS | action `send_sms` | – | fields: `config_entry_id`, `number` (digits and leading `+` only), `message`, `provider` (`sim`/`gateway`); registered in `async_setup`; admin-only; translated `ServiceValidationError` if the entry is not loaded; returns `{result}` | – | – |
-| `reachable` (rssi > 0) | – | – | panel availability input together with request success | – | – |
+| `reachable` (rssi > 0) | – | – | **not used** (D-27): panel availability follows request success only; the meaning of rssi 0 is unverified ⚠ VERIFY | – | – |
 
 ### 1.1 Alarm state mapping (default; remappable in the options flow)
 | Lupus mode | HA state | Feature |
@@ -78,7 +78,7 @@ restart replays nothing; 12 new rows in one cycle.
 
 | Source | Platform | Name | Details | Cat | Def |
 |---|---|---|---|---|---|
-| `reachable`/`rssi` | – | – | `available = reachable`. Log once when the device drops and once when it returns | – | – |
+| `reachable`/`rssi` | – | – | `available = reachable`. The fast coordinator logs once at INFO (device id only) when the device drops and once when it returns | – | – |
 | `battery_ok` | binary_sensor | `battery` | `battery`; only for battery devices (field present) | diag | ✓ |
 | `tamper_ok` | binary_sensor | `tamper` | `tamper` | diag | ✓ |
 | `cond_ok` | binary_sensor | `condition` | `problem` | diag | ✗ |

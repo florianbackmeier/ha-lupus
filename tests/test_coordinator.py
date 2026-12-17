@@ -32,8 +32,11 @@ from lupus.models import ArmMode
 from lupus.testing import FakePanel
 
 from .conftest import DOMAIN
+from .helpers import load as load_all
+from .helpers import set_sensors
 
 FAST_INTERVAL = timedelta(seconds=2)
+DEAD = "{WEB_MSG_RSSI}\t0"
 COORDINATOR_LOGGER = "custom_components.lupus"
 
 
@@ -68,6 +71,10 @@ def panel_cond_with_alarm(alarm_ex: int) -> str:
 
 def polls(panel: FakePanel) -> int:
     return sum(r.endpoint.endswith("panelCondGet") for r in panel.request_log)
+
+
+def slow_polls(panel: FakePanel) -> int:
+    return sum(r.endpoint.endswith("logsGet") for r in panel.request_log)
 
 
 def lupus_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
@@ -276,14 +283,15 @@ async def test_overload_status_sets_retry_after_from_header(
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
-async def test_unavailable_and_recovery_are_logged_once(
+async def test_unavailable_and_recovery_are_logged_once_at_info(
     hass: HomeAssistant,
     fake_panel: FakePanel,
     mock_config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    caplog.set_level(logging.INFO)
+    """Only the fast coordinator logs, at INFO, when it drops and when it recovers."""
+    caplog.set_level(logging.DEBUG)
     await load(hass, mock_config_entry)
     mock_config_entry.runtime_data.fast.async_add_listener(lambda: None)
     assert lupus_records(caplog) == []  # no log on the first success
@@ -291,12 +299,92 @@ async def test_unavailable_and_recovery_are_logged_once(
     fake_panel.fail_endpoint("panelCondGet", 500, times=3)
     for _ in range(3):
         await tick(hass, freezer)
-    assert len(lupus_records(caplog)) == 1  # not repeated while it stays down
+    assert [r.levelno for r in lupus_records(caplog)] == [logging.INFO]
 
     await tick(hass, freezer)
     assert mock_config_entry.runtime_data.fast.last_update_success is True
-    assert len(lupus_records(caplog)) == 2
+    assert [r.levelno for r in lupus_records(caplog)] == [logging.INFO, logging.INFO]
 
     await tick(hass, freezer)
     assert len(lupus_records(caplog)) == 2
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(LupusConnectionError("down"), id="connection"),
+        pytest.param(LupusTimeoutError("slow"), id="timeout"),
+    ],
+)
+async def test_slow_coordinator_logs_nothing_of_its_own(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    error: LupusError,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    await load_all(hass, mock_config_entry)
+    slow = mock_config_entry.runtime_data.slow
+    caplog.clear()
+
+    with patch.object(LupusPanel, "async_update_slow", side_effect=error):
+        await slow.async_refresh()
+    assert slow.last_update_success is False
+    await slow.async_refresh()
+    assert slow.last_update_success is True
+
+    assert lupus_records(caplog) == []
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_device_reachability_changes_are_logged_once_without_the_name(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    await load_all(hass, mock_config_entry)
+    assert lupus_records(caplog) == []
+
+    set_sensors(fake_panel, update={"dev-1": {"rssi": DEAD}})
+    await tick(hass, freezer)
+    await tick(hass, freezer)
+    await tick(hass, freezer)
+
+    dropped = lupus_records(caplog)
+    assert [r.levelno for r in dropped] == [logging.INFO]
+    assert "dev-1" in dropped[0].getMessage()
+    assert "Device 1" not in dropped[0].getMessage()
+
+    set_sensors(fake_panel)
+    await tick(hass, freezer)
+    await tick(hass, freezer)
+
+    recovered = lupus_records(caplog)
+    assert [r.levelno for r in recovered] == [logging.INFO, logging.INFO]
+    assert "dev-1" in recovered[1].getMessage()
+    assert "Device 1" not in recovered[1].getMessage()
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_slow_coordinator_keeps_polling_with_every_slow_entity_disabled(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The event entity is disabled by default; its absence must not stop the cycle."""
+    await load_all(hass, mock_config_entry)
+    first = slow_polls(fake_panel)
+    assert first >= 1
+
+    await tick(hass, freezer, 61)
+    second = slow_polls(fake_panel)
+    await tick(hass, freezer, 61)
+
+    assert second == first + 1
+    assert slow_polls(fake_panel) == second + 1
     await hass.config_entries.async_unload(mock_config_entry.entry_id)

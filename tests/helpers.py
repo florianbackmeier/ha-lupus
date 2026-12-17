@@ -85,6 +85,9 @@ def panel_cond(
     return document
 
 
+MISSING = object()
+
+
 def sensor_row(
     sid: str, device_type: int, area: int = 1, **fields: Any
 ) -> dict[str, Any]:
@@ -94,7 +97,7 @@ def sensor_row(
         sid=sid, type=device_type, area=area, zone=len(sid), name=f"Device {sid}"
     )
     row.update(fields)
-    return row
+    return {k: v for k, v in row.items() if v is not MISSING}
 
 
 def set_sensors(
@@ -114,23 +117,40 @@ def set_sensors(
     panel.set_response("deviceListGet", document)
 
 
-def log_rows(*rows: tuple[str, str]) -> dict[str, Any]:
-    """A ``logsGet`` body from (time, msg) pairs, newest first as the panel lists them."""
+DEFAULT_LOG_ACTION = "{LOG_MSG_DEVICE_LB}"
+
+
+def log_rows(*rows: tuple[str, str] | tuple[str, str, str]) -> dict[str, Any]:
+    """A ``logsGet`` body from (time, msg[, action]) rows, newest first as listed."""
     return {
         "logrows": [
             {
                 "log_time": time,
                 "area": "1",
                 "mode": "{AREA_MODE_0}",
-                "action": "{LOG_MSG_DEVICE_LB}",
+                "action": (action or (DEFAULT_LOG_ACTION,))[0],
                 "user": "",
                 "source": "{WEB_MSG_DEVICE_AREA_ZONE}\t1\t1(Device 1)",
                 "device_type": "{D_TYPE_4}",
                 "msg": msg,
             }
-            for time, msg in rows
+            for time, msg, *action in rows
         ]
     }
+
+
+async def save_options(
+    hass: HomeAssistant, entry: MockConfigEntry, **changes: Any
+) -> None:
+    """Save options through the options flow (which reloads a loaded entry)."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["data_schema"] is not None
+    submitted = result["data_schema"]({}) | changes
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], submitted
+    )
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def entries(

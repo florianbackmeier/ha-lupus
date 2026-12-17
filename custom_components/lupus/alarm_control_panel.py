@@ -138,12 +138,22 @@ class AreaAlarmPanel(LupusEntity, AlarmControlPanelEntity):
         """A number pad when a code is stored in the options."""
         return CodeFormat.NUMBER if self._entry.options.get(CONF_CODE) else None
 
-    def _check_code(self, code: str | None) -> None:
+    async def _check_code(self, code: str | None) -> None:
         stored = self._entry.options.get(CONF_CODE)
-        if stored and not verify_code(code, stored):
+        if not stored:
+            return
+        lock = self._entry.runtime_data.code_lock
+        if lock.locked:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="code_locked"
+            )
+        # PBKDF2 is deliberately slow; keep it off the event loop.
+        if not await self.hass.async_add_executor_job(verify_code, code, stored):
+            lock.failed()
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="invalid_code"
             )
+        lock.succeeded()
 
     async def _set_mode(self, mode: ArmMode) -> None:
         try:
@@ -154,7 +164,7 @@ class AreaAlarmPanel(LupusEntity, AlarmControlPanelEntity):
             ) from err
 
     async def _arm_state(self, state: AlarmControlPanelState, code: str | None) -> None:
-        self._check_code(code)
+        await self._check_code(code)
         for mode, key in HOME_MODES.items():
             if self._entry.options.get(key, DEFAULT_HOME_STATES[key]) == state.value:
                 await self._set_mode(mode)
@@ -165,12 +175,12 @@ class AreaAlarmPanel(LupusEntity, AlarmControlPanelEntity):
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Disarm the area."""
-        self._check_code(code)
+        await self._check_code(code)
         await self._set_mode(ArmMode.DISARMED)
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Arm away."""
-        self._check_code(code)
+        await self._check_code(code)
         await self._set_mode(ArmMode.ARMED)
 
     async def async_alarm_arm_home(self, code: str | None = None) -> None:

@@ -205,3 +205,50 @@ async def test_every_translation_key_exists_in_en_and_de(
     assert KEY in keys
     assert_translated(SENSOR, keys)
     await unload(hass, mock_config_entry)
+
+
+NO_SIGNAL = "{WEB_MSG_NA}"
+
+
+@pytest.mark.parametrize(
+    ("rssi", "created"),
+    [
+        pytest.param(NO_SIGNAL, False, id="not-available"),
+        pytest.param("{WEB_MSG_STRONG}\t7", True, id="reported"),
+    ],
+)
+async def test_signal_strength_exists_only_for_devices_that_report_rssi(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    rssi: str,
+    created: bool,
+) -> None:
+    set_sensors(fake_panel, add=[sensor_row("dev-9", 9, rssi=rssi)])
+    await load(hass, mock_config_entry)
+
+    assert has_entity(hass, mock_config_entry, SENSOR, KEY, "dev-9") is created
+    assert has_entity(hass, mock_config_entry, "binary_sensor", None, "dev-9")
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("panel_fixture", ["XT2_0.0.3.5L"])
+@pytest.mark.parametrize(
+    ("sid", "created"),
+    [
+        pytest.param("dev-3", False, id="door-contact-na"),
+        pytest.param("dev-6", False, id="smoke-na"),
+        pytest.param("dev-5", True, id="door-contact-strong"),
+        pytest.param("dev-7", True, id="smoke-strong"),
+    ],
+)
+async def test_real_capture_creates_signal_strength_only_where_rssi_is_known(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    sid: str,
+    created: bool,
+) -> None:
+    await load(hass, mock_config_entry)
+
+    assert has_entity(hass, mock_config_entry, SENSOR, KEY, sid) is created
+    await unload(hass, mock_config_entry)

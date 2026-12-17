@@ -17,7 +17,7 @@ from lupus import (
 )
 from lupus.models import Device, LogEntry, PanelStatus
 
-from .const import DOMAIN, FAST_INTERVAL, SLOW_INTERVAL
+from .const import CONF_DEVICE_IDS, DOMAIN, FAST_INTERVAL, SLOW_INTERVAL
 
 if TYPE_CHECKING:
     from . import LupusConfigEntry
@@ -84,14 +84,22 @@ class _LupusCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         if self._unavailable_logged:
             _LOGGER.info("The panel is available again")
             self._unavailable_logged = False
-        return self._snapshot()
+        snapshot = self._snapshot()
+        self._after_update(snapshot)
+        return snapshot
+
+    def _after_update(self, snapshot: PanelSnapshot) -> None:
+        """Hook for work that follows a successful poll."""
 
     def _snapshot(self) -> PanelSnapshot:
         return PanelSnapshot(self.panel.status, dict(self.panel.devices))
 
     def _log_unavailable(self) -> None:
+        """Log once per outage; only the fast cycle speaks for the panel."""
+
+    def _log_once(self) -> None:
         if not self._unavailable_logged:
-            _LOGGER.warning("The panel is unavailable")
+            _LOGGER.info("The panel is unavailable")
             self._unavailable_logged = True
 
 
@@ -105,6 +113,35 @@ class LupusFastCoordinator(_LupusCoordinator):
         super().__init__(
             hass, entry, panel, "fast", FAST_INTERVAL, lambda: panel.async_update_fast()
         )
+        self._reachable: dict[str, bool] = {}
+
+    def _log_unavailable(self) -> None:
+        self._log_once()
+
+    def _after_update(self, snapshot: PanelSnapshot) -> None:
+        self._log_reachability(snapshot)
+        self._remember_device_ids(snapshot)
+
+    def _log_reachability(self, snapshot: PanelSnapshot) -> None:
+        # Ids only: a device name would put personal text into the log.
+        for device_id, device in snapshot.devices.items():
+            before = self._reachable.get(device_id, True)
+            if device.reachable != before:
+                _LOGGER.info(
+                    "Device %s is %s",
+                    device_id,
+                    "available again" if device.reachable else "unreachable",
+                )
+            self._reachable[device_id] = device.reachable
+
+    def _remember_device_ids(self, snapshot: PanelSnapshot) -> None:
+        """Keep the "same panel" fingerprint (D-19) current as devices come and go."""
+        live = sorted(snapshot.devices)
+        if live and live != self.config_entry.data.get(CONF_DEVICE_IDS):
+            self.hass.config_entries.async_update_entry(
+                self.config_entry,
+                data={**self.config_entry.data, CONF_DEVICE_IDS: live},
+            )
 
 
 class LupusSlowCoordinator(_LupusCoordinator):

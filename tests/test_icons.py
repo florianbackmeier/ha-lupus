@@ -16,12 +16,8 @@ ICON_DOMAINS = ("sensor", "event", "alarm_control_panel", "binary_sensor")
 BRAND_FILES = [
     "icon.png",
     "icon@2x.png",
-    "logo.png",
-    "logo@2x.png",
     "dark_icon.png",
     "dark_icon@2x.png",
-    "dark_logo.png",
-    "dark_logo@2x.png",
 ]
 MANIFEST_KEYS = [
     "domain",
@@ -126,3 +122,14 @@ def test_manifest_keys() -> None:
     manifest = json.loads((PACKAGE / "manifest.json").read_text())
     assert set(MANIFEST_KEYS) <= set(manifest)
     assert manifest["iot_class"] == "local_polling"
+
+
+@pytest.mark.parametrize("key", ["area_1", "area_2"])
+@pytest.mark.parametrize("field", ["default", "state"])
+def test_alarm_panels_keep_the_home_assistant_default_icons(
+    key: str, field: str
+) -> None:
+    """A fixed icon would override the per-state icons core ships for every state."""
+    node = icons()["entity"].get("alarm_control_panel", {}).get(key, {})
+
+    assert field not in node
