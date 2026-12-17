@@ -24,3 +24,15 @@ send_sms:
           options:
             - sim
             - gateway
+
+turn_on_for:
+  target:
+    entity:
+      integration: lupus
+      domain: switch
+  fields:
+    duration:
+      required: true
+      example: "00:05:00"
+      selector:
+        duration:

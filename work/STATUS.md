@@ -2,7 +2,7 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Working slice 0 (read-only leftovers).
+**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slice 0 done. Slices 1-6 (switch, light, cover, climate, lock, button, device numbers) implemented, committed in one batch; slice 7 (config selects) and 8 (camera) open.
 **Last gate:** Phase 3 signed off; Phase 2 signed off by the owner ("Start Phase 3").
 
 ## Done in Phase 0

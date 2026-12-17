@@ -167,8 +167,15 @@ def test_platforms() -> None:
     assert set(PLATFORMS) == {
         Platform.ALARM_CONTROL_PANEL,
         Platform.BINARY_SENSOR,
+        Platform.BUTTON,
+        Platform.CLIMATE,
+        Platform.COVER,
         Platform.EVENT,
+        Platform.LIGHT,
+        Platform.LOCK,
+        Platform.NUMBER,
         Platform.SENSOR,
+        Platform.SWITCH,
     }
 
 

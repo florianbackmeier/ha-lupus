@@ -1,14 +1,23 @@
 """Base entity and identifier helpers (D-19: identifiers come from the entry id)."""
 
-from homeassistant.core import HomeAssistant
+from typing import TYPE_CHECKING
+from collections.abc import Awaitable, Callable, Iterable
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from lupus import LupusError
 from lupus.models import Device
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import LupusFastCoordinator
+
+if TYPE_CHECKING:
+    from . import LupusConfigEntry
 
 
 def panel_identifier(entry_id: str) -> tuple[str, str]:
@@ -96,3 +105,43 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
             return True
         device = self.coordinator.data.devices.get(self._device_id)
         return device is not None and device.reachable
+
+
+    async def async_command(self, call: Awaitable[None]) -> None:
+        """Run a panel command; a library error becomes a translated HA error."""
+        try:
+            await call
+        except LupusError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="command_failed"
+            ) from err
+        # A written setting changes the library's devices now, not at the next poll.
+        self.coordinator.push()
+
+
+@callback
+def async_add_device_entities(
+    entry: "LupusConfigEntry",
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    build: Callable[[str, Device], Iterable[tuple[str, LupusEntity]]],
+) -> None:
+    """Add entities for current devices and for devices (or values) that show up later.
+
+    ``build`` returns ``(key, entity)`` pairs for one device; a key is added once, so a
+    value that appears later (a learned IR mode, a form) adds only its own entity.
+    """
+    coordinator = entry.runtime_data.fast
+    known: set[tuple[str, str]] = set()
+
+    @callback
+    def add() -> None:
+        new: list[LupusEntity] = []
+        for device_id, device in coordinator.data.devices.items():
+            for key, entity in build(device_id, device):
+                if (device_id, key) not in known:
+                    known.add((device_id, key))
+                    new.append(entity)
+        async_add_entities(new)
+
+    add()
+    entry.async_on_unload(coordinator.async_add_listener(add))

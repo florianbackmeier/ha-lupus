@@ -213,6 +213,9 @@
       },
       "energy": {
         "name": "Energie"
+      },
+      "valve_position": {
+        "name": "Ventilstellung"
       }
     },
     "event": {
@@ -236,6 +239,57 @@
       "activity": {
         "name": "Aktivität"
       }
+    },
+    "switch": {
+      "bypass": {
+        "name": "Bypass"
+      },
+      "bypass_tamper": {
+        "name": "Sabotage-Bypass"
+      },
+      "latch_report": {
+        "name": "Riegelstatus melden"
+      },
+      "slat_turning": {
+        "name": "Lamellen drehen"
+      }
+    },
+    "number": {
+      "auto_off": {
+        "name": "Abschaltverzögerung"
+      },
+      "open_time": {
+        "name": "Öffnungszeit"
+      },
+      "close_time": {
+        "name": "Schließzeit"
+      },
+      "slat_turn_time": {
+        "name": "Lamellen-Drehzeit"
+      },
+      "temperature_offset": {
+        "name": "Temperaturkorrektur"
+      },
+      "impulses_per_kwh": {
+        "name": "Impulse pro kWh"
+      }
+    },
+    "button": {
+      "query_leds": {
+        "name": "LEDs abfragen"
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "schedule": "Zeitplan",
+              "manual": "Manuell"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -258,6 +312,16 @@
         "provider": {
           "name": "Anbieter",
           "description": "Über die SIM-Karte der Zentrale oder das eingerichtete SMS-Gateway senden."
+        }
+      }
+    },
+    "turn_on_for": {
+      "name": "Einschalten für",
+      "description": "Schaltet ein und lässt die Zentrale nach der angegebenen Zeit wieder ausschalten.",
+      "fields": {
+        "duration": {
+          "name": "Dauer",
+          "description": "Zeit bis zum Ausschalten durch die Zentrale, von einer Sekunde bis 180 Minuten."
         }
       }
     }

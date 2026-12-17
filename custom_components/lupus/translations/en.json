@@ -213,6 +213,9 @@
       },
       "energy": {
         "name": "Energy"
+      },
+      "valve_position": {
+        "name": "Valve position"
       }
     },
     "event": {
@@ -236,6 +239,57 @@
       "activity": {
         "name": "Activity"
       }
+    },
+    "switch": {
+      "bypass": {
+        "name": "Bypass"
+      },
+      "bypass_tamper": {
+        "name": "Bypass tamper"
+      },
+      "latch_report": {
+        "name": "Report latch state"
+      },
+      "slat_turning": {
+        "name": "Slat turning"
+      }
+    },
+    "number": {
+      "auto_off": {
+        "name": "Auto-off delay"
+      },
+      "open_time": {
+        "name": "Opening time"
+      },
+      "close_time": {
+        "name": "Closing time"
+      },
+      "slat_turn_time": {
+        "name": "Slat turn time"
+      },
+      "temperature_offset": {
+        "name": "Temperature offset"
+      },
+      "impulses_per_kwh": {
+        "name": "Impulses per kWh"
+      }
+    },
+    "button": {
+      "query_leds": {
+        "name": "Query LEDs"
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "schedule": "Schedule",
+              "manual": "Manual"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -258,6 +312,16 @@
         "provider": {
           "name": "Provider",
           "description": "Send through the SIM card in the panel or through the configured SMS gateway."
+        }
+      }
+    },
+    "turn_on_for": {
+      "name": "Turn on for",
+      "description": "Switches on and lets the panel switch off again after the given time.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "Time until the panel switches off again, from one second up to 180 minutes."
         }
       }
     }

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from lupus import (
@@ -87,6 +87,13 @@ class _LupusCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         snapshot = self._snapshot()
         self._after_update(snapshot)
         return snapshot
+
+    @callback
+    def push(self) -> None:
+        """Publish what the library knows now, e.g. after a form was read or written."""
+        # Not async_set_updated_data: that would mark a failing poll as successful.
+        self.data = self._snapshot()
+        self.async_update_listeners()
 
     def _after_update(self, snapshot: PanelSnapshot) -> None:
         """Hook for work that follows a successful poll."""

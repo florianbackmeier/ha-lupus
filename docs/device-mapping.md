@@ -144,8 +144,22 @@ and `sresp_emergency` include 3 `doorbell`; `456`/`789` have neither 3 nor 0;
 | 57 | Nuki | **lock**: locked/unlocked/open; `open` supported; retries as in the API reference §6; `status` text as diag sensor ✗ | optional door contact link (options flow) |
 | 52 | IR controller (UPIC) | **button** per learned mode (`appliance_<a>.mode_name_<n>`; name from the panel label, so `_attr_name` from data, not a translation) | button `query_leds` (diag ✗) |
 
-Command entities read the library's effective state (pending + hold window, D-8) and use
-`PARALLEL_UPDATES = 1`.
+Command entities read the library's effective state (pending + hold window, D-8).
+`PARALLEL_UPDATES` is 1 for switch, number, button and lock. It is 0 for light, cover and
+climate: their commands are debounced in the library, and a semaphore held during the
+flush would serialise the calls and defeat the debounce. The library keeps one request in
+flight (rule 7). A debounced pending request (level, colour, colour temperature, setpoint)
+ends early when the panel reports the requested value (API reference §7).
+
+Implementation notes (Phase 4):
+- The climate entity's unique key is `thermostat`; presets are `schedule` and `manual`;
+  range 5–30 °C step 0.5 ⚠ VERIFY on hardware; `hvac_action` comes from `valve_pct`; the
+  `valve_position` sensor and the `temperature_offset` number belong to type 79.
+- `bypass`, `bypass_tamper` and `slat_turning` are values of the device list row, which wins
+  over the settings form; they change in the entity at the next fast poll after a write.
+  `latch_report` (`schar_latch_rpt`) is exposed on type 4 only and comes from the form.
+- `hue_cmode` (colour mode) ⚠ VERIFY.
+- IR diagnostics keep only the mode numbers, not their labels (the owner's own words).
 
 ## 6. Cameras
 
