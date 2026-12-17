@@ -16,12 +16,81 @@
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
           "verify_ssl": "Check the panel's HTTPS certificate."
         }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The panel rejected the stored credentials. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection",
+        "description": "Change how Home Assistant connects to the same panel.",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
+          "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
+          "verify_ssl": "Check the panel's HTTPS certificate."
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
       "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This panel is already configured",
+      "wrong_panel": "A different panel answered at this address",
+      "reauth_successful": "Reauthentication was successful",
+      "reconfigure_successful": "Reconfiguration was successful"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alarm options",
+        "description": "Choose which Home Assistant state each home mode of the panel maps to, and set an optional code. The panel itself does not check a code over this interface, so the code is only checked by Home Assistant.",
+        "data": {
+          "home1": "Home 1",
+          "home2": "Home 2",
+          "home3": "Home 3",
+          "code": "Alarm code"
+        },
+        "data_description": {
+          "code": "4 to 8 digits. Leave empty to remove the code."
+        }
+      }
+    },
+    "error": {
+      "duplicate_state": "Each Home Assistant state can only be used once",
+      "invalid_code": "The code must be 4 to 8 digits"
+    }
+  },
+  "selector": {
+    "home_state": {
+      "options": {
+        "armed_home": "Armed home",
+        "armed_night": "Armed night",
+        "armed_vacation": "Armed vacation",
+        "armed_custom_bypass": "Armed custom bypass",
+        "hidden": "Hidden"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "The panel is not reachable"
+    },
+    "invalid_auth": {
+      "message": "The panel rejected the credentials"
     }
   }
 }

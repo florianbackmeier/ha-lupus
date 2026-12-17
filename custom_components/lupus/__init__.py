@@ -9,13 +9,15 @@ from homeassistant.const import (
     CONF_SSL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    Platform,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from lupus import LupusAuthenticationError, LupusClient, LupusError
+from lupus import LupusClient, LupusPanel
 
-PLATFORMS: list[str] = []
+from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
+
+PLATFORMS: list[Platform] = []
 
 
 @dataclass
@@ -23,13 +25,16 @@ class LupusData:
     """Runtime data of a config entry."""
 
     client: LupusClient
+    panel: LupusPanel
+    fast: LupusFastCoordinator
+    slow: LupusSlowCoordinator
 
 
 type LupusConfigEntry = ConfigEntry[LupusData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bool:
-    """Connect to the panel and keep the client for the platforms."""
+    """Connect to the panel; the fast coordinator's first refresh gates setup."""
     verify_ssl = entry.data[CONF_VERIFY_SSL]
     client = LupusClient(
         async_get_clientsession(hass, verify_ssl=verify_ssl),
@@ -39,17 +44,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
         https=entry.data[CONF_SSL],
         verify_ssl=verify_ssl,
     )
-    try:
-        await client.get_json("/action/panelCondGet")
-    except LupusAuthenticationError as err:
-        raise ConfigEntryAuthFailed("The panel rejected the credentials") from err
-    except LupusError as err:
-        raise ConfigEntryNotReady("The panel is not reachable") from err
-    entry.runtime_data = LupusData(client=client)
+    panel = LupusPanel(client)
+    fast = LupusFastCoordinator(hass, entry, panel)
+    slow = LupusSlowCoordinator(hass, entry, panel)
+    entry.runtime_data = LupusData(client=client, panel=panel, fast=fast, slow=slow)
+
+    await fast.async_config_entry_first_refresh()
+    # The slow cycle reads many forms; it must not delay setup or fail it.
+    entry.async_create_background_task(
+        hass, slow.async_refresh(), "lupus slow first refresh"
+    )
+    # A pending write changes what entities show without a poll.
+    entry.async_on_unload(
+        panel.add_listener(lambda _event: fast.async_update_listeners())
+    )
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _async_reload(hass: HomeAssistant, entry: LupusConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bool:
+    """Migrate old entries; only version 1 exists so far."""
+    return entry.version == 1
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> bool:
-    """Log out; the panel has a small session limit."""
-    await entry.runtime_data.client.logout()
-    return True
+    """Stop the panel object, then log out; the panel has a small session limit."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.panel.async_shutdown()
+        await entry.runtime_data.client.logout()
+    return unloaded

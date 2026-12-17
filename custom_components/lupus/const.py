@@ -1,3 +1,21 @@
 """Constants for the Lupus Electronics XT integration."""
 
+from datetime import timedelta
+
 DOMAIN = "lupus"
+
+FAST_INTERVAL = timedelta(seconds=2)
+SLOW_INTERVAL = timedelta(seconds=60)
+
+CONF_DEVICE_IDS = "device_ids"
+CONF_CODE = "code"
+CONF_HOME1 = "home1"
+CONF_HOME2 = "home2"
+CONF_HOME3 = "home3"
+HIDDEN = "hidden"
+HOME_STATES = ("armed_home", "armed_night", "armed_vacation", "armed_custom_bypass")
+DEFAULT_HOME_STATES = {
+    CONF_HOME1: "armed_home",
+    CONF_HOME2: "armed_night",
+    CONF_HOME3: "armed_custom_bypass",
+}

@@ -1,0 +1,96 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit der Lupus-XT-Zentrale verbinden",
+        "description": "Gib die Adresse und die Zugangsdaten der Weboberfläche der Zentrale ein. Ein eigener Zentralen-Benutzer für Home Assistant wird empfohlen.",
+        "data": {
+          "host": "Host",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "ssl": "HTTPS verwenden",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
+          "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
+          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Die Zentrale hat die gespeicherten Zugangsdaten abgelehnt. Gib das aktuelle Passwort ein.",
+        "data": {
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "description": "Ändere, wie Home Assistant sich mit derselben Zentrale verbindet.",
+        "data": {
+          "host": "Host",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "ssl": "HTTPS verwenden",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
+          "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
+          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Ungültige Authentifizierung",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "abort": {
+      "already_configured": "Diese Zentrale ist bereits eingerichtet",
+      "wrong_panel": "Unter dieser Adresse antwortet eine andere Zentrale",
+      "reauth_successful": "Die erneute Anmeldung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alarm-Optionen",
+        "description": "Lege fest, welchem Home-Assistant-Zustand jeder Home-Modus der Zentrale entspricht, und setze optional einen Code. Die Zentrale prüft über diese Schnittstelle keinen Code, er wird nur von Home Assistant geprüft.",
+        "data": {
+          "home1": "Home 1",
+          "home2": "Home 2",
+          "home3": "Home 3",
+          "code": "Alarmcode"
+        },
+        "data_description": {
+          "code": "4 bis 8 Ziffern. Leer lassen, um den Code zu entfernen."
+        }
+      }
+    },
+    "error": {
+      "duplicate_state": "Jeder Home-Assistant-Zustand kann nur einmal verwendet werden",
+      "invalid_code": "Der Code muss aus 4 bis 8 Ziffern bestehen"
+    }
+  },
+  "selector": {
+    "home_state": {
+      "options": {
+        "armed_home": "Scharf (zu Hause)",
+        "armed_night": "Scharf (Nacht)",
+        "armed_vacation": "Scharf (Urlaub)",
+        "armed_custom_bypass": "Scharf (benutzerdefiniert)",
+        "hidden": "Ausgeblendet"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Die Zentrale ist nicht erreichbar"
+    },
+    "invalid_auth": {
+      "message": "Die Zentrale hat die Zugangsdaten abgelehnt"
+    }
+  }
+}
