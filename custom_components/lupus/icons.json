@@ -29,6 +29,9 @@
   "services": {
     "send_sms": {
       "service": "mdi:message-text"
+    },
+    "turn_on_for": {
+      "service": "mdi:timer-outline"
     }
   }
 }
