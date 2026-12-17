@@ -55,9 +55,17 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 
 
 @pytest.fixture
-async def fake_panel(socket_enabled: None) -> AsyncGenerator[FakePanel]:
+def panel_fixture() -> str:
+    """Name of the fixture folder FakePanel starts with; override per module or test."""
+    return "synthetic_xt2"
+
+
+@pytest.fixture
+async def fake_panel(
+    socket_enabled: None, panel_fixture: str
+) -> AsyncGenerator[FakePanel]:
     """A started FakePanel on a free localhost port, stopped on teardown."""
-    panel = FakePanel(username=USERNAME, password=PASSWORD)
+    panel = FakePanel(fixture=panel_fixture, username=USERNAME, password=PASSWORD)
     await panel.start()
     yield panel
     await panel.stop()
@@ -95,6 +103,8 @@ def mock_config_entry(fake_panel: FakePanel) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Lupus Electronics XT",
+        # Fixed so that registry snapshots (identifiers, unique ids) are stable.
+        entry_id="01LUPUSTESTENTRY00000000A",
         data=entry_data(fake_panel.host),
     )
 

@@ -19,3 +19,5 @@ DEFAULT_HOME_STATES = {
     CONF_HOME2: "armed_night",
     CONF_HOME3: "armed_custom_bypass",
 }
+
+MANUFACTURER = "Lupus Electronics"

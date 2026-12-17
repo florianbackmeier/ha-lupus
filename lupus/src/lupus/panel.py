@@ -90,7 +90,7 @@ class LupusPanel:
         form_budget: int = 5,
         hold_window: float = 10.0,
         debounce: float = 0.5,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = lambda: time.monotonic(),  # noqa: PLW0108
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         lock_retries: int = 10,
         lock_retry_delay: float = 1.0,

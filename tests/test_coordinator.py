@@ -122,6 +122,10 @@ async def test_unchanged_poll_fires_no_listener_changed_poll_does(
 ) -> None:
     await load(hass, mock_config_entry)
     fast = mock_config_entry.runtime_data.fast
+    # The first poll can still merge slow-cycle form data into the devices; awaiting the
+    # refresh itself avoids racing the loopback I/O of a timed tick.
+    await fast.async_refresh()
+    await tick(hass, freezer)
     calls: list[int] = []
     unsubscribe = fast.async_add_listener(lambda: calls.append(1))
     before = polls(fake_panel)

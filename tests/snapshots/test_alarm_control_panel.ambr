@@ -1,0 +1,109 @@
+# serializer version: 1
+# name: test_snapshot_full_fixture[alarm_control_panel.lupus_xt_panel_area_1-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A')]>,
+    'disabled_by': None,
+    'domain': 'alarm_control_panel',
+    'entity_category': None,
+    'entity_id': 'alarm_control_panel.lupus_xt_panel_area_1',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Area 1',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Area 1',
+    'platform': 'lupus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <AlarmControlPanelEntityFeature: 23>,
+    'translation_key': 'area_1',
+    'unique_id': '01LUPUSTESTENTRY00000000A_area_1_alarm',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot_full_fixture[alarm_control_panel.lupus_xt_panel_area_1-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <AlarmControlPanelEntityStateAttribute.CHANGED_BY: 'changed_by'>: None,
+      <AlarmControlPanelEntityStateAttribute.CODE_ARM_REQUIRED: 'code_arm_required'>: False,
+      <AlarmControlPanelEntityStateAttribute.CODE_FORMAT: 'code_format'>: None,
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Area 1',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <AlarmControlPanelEntityFeature: 23>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'alarm_control_panel.lupus_xt_panel_area_1',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'disarmed',
+  })
+# ---
+# name: test_snapshot_full_fixture[alarm_control_panel.lupus_xt_panel_area_2-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A')]>,
+    'disabled_by': None,
+    'domain': 'alarm_control_panel',
+    'entity_category': None,
+    'entity_id': 'alarm_control_panel.lupus_xt_panel_area_2',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Area 2',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Area 2',
+    'platform': 'lupus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <AlarmControlPanelEntityFeature: 23>,
+    'translation_key': 'area_2',
+    'unique_id': '01LUPUSTESTENTRY00000000A_area_2_alarm',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot_full_fixture[alarm_control_panel.lupus_xt_panel_area_2-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <AlarmControlPanelEntityStateAttribute.CHANGED_BY: 'changed_by'>: None,
+      <AlarmControlPanelEntityStateAttribute.CODE_ARM_REQUIRED: 'code_arm_required'>: False,
+      <AlarmControlPanelEntityStateAttribute.CODE_FORMAT: 'code_format'>: None,
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lupus XT panel Area 2',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <AlarmControlPanelEntityFeature: 23>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'alarm_control_panel.lupus_xt_panel_area_2',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'triggered',
+  })
+# ---

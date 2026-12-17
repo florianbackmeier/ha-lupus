@@ -15,7 +15,7 @@ from lupus import (
     LupusOverloadError,
     LupusPanel,
 )
-from lupus.models import Device, PanelStatus
+from lupus.models import Device, LogEntry, PanelStatus
 
 from .const import DOMAIN, FAST_INTERVAL, SLOW_INTERVAL
 
@@ -31,6 +31,8 @@ class PanelSnapshot:
 
     status: PanelStatus | None
     devices: Mapping[str, Device]
+    # Log rows that arrived with this poll (slow coordinator only).
+    new_logs: tuple[LogEntry, ...] = ()
 
 
 class _LupusCoordinator(DataUpdateCoordinator[PanelSnapshot]):
@@ -82,6 +84,9 @@ class _LupusCoordinator(DataUpdateCoordinator[PanelSnapshot]):
         if self._unavailable_logged:
             _LOGGER.info("The panel is available again")
             self._unavailable_logged = False
+        return self._snapshot()
+
+    def _snapshot(self) -> PanelSnapshot:
         return PanelSnapshot(self.panel.status, dict(self.panel.devices))
 
     def _log_unavailable(self) -> None:
@@ -111,4 +116,11 @@ class LupusSlowCoordinator(_LupusCoordinator):
         """Poll the slow cycle."""
         super().__init__(
             hass, entry, panel, "slow", SLOW_INTERVAL, lambda: panel.async_update_slow()
+        )
+
+    def _snapshot(self) -> PanelSnapshot:
+        return PanelSnapshot(
+            self.panel.status,
+            dict(self.panel.devices),
+            tuple(self.panel.new_log_entries),
         )
