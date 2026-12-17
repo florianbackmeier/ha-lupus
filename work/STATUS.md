@@ -92,3 +92,4 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 
 - Phase 5 slice C done: quality_scale.yaml updated (Gold/Platinum done; discovery rules exempt, D-19). Open: docs-* rules (slice D), dependency-transparency (Phase 6).
 - Phase 5 slice D done: user README (all docs-* rules, migration guides); developer README moved to docs/development.md. Remaining: slice E mutation, gate.
+- Phase 5 gate written (work/gates/phase-5.md), PENDING OWNER.
