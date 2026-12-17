@@ -11,7 +11,6 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.typing import UNDEFINED
 from lupus.models import Device, DeviceType, PanelStatus
 
 from . import LupusConfigEntry
@@ -233,17 +232,16 @@ class DeviceFlagSensor(LupusEntity, BinarySensorEntity):
 class DetectorSensor(LupusEntity, BinarySensorEntity):
     """The main entity of a detector."""
 
-    _attr_name = None
-
     def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
         """Create the sensor; it takes the device name."""
         device = coordinator.data.devices[device_id]
         if device.type in GLASS_BREAK_TYPES:
             super().__init__(coordinator, device_id, "glass_break")
             self._attr_translation_key = "glass_break"
-            self._attr_name = UNDEFINED
         else:
             super().__init__(coordinator, device_id, "detector")
+            # The main entity of the device takes the device name.
+            self._attr_name = None
         if device.type in DIAGNOSTIC_DETECTORS:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = DETECTOR_CLASSES[device.type]
