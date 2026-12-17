@@ -39,11 +39,14 @@ def _panel_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
     return None
 
 
+PANEL_NAME = "Lupus XT panel"
+
+
 def panel_device_info(entry_id: str) -> DeviceInfo:
     """Device registry entry of the panel itself (D-19: no model or firmware)."""
     return DeviceInfo(
         identifiers={panel_identifier(entry_id)},
-        name="Lupus XT panel",
+        name=PANEL_NAME,
         manufacturer=MANUFACTURER,
     )
 
