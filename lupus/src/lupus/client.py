@@ -75,6 +75,23 @@ def _ssl_context(*, verify: bool) -> ssl.SSLContext:
     return context
 
 
+def pinned_context(pem: str) -> ssl.SSLContext:
+    """A context that trusts exactly one certificate (a pinned, self-signed panel).
+
+    Built without the system CA store (loading it blocks): the pinned certificate is the
+    only trust anchor, so any other certificate fails the handshake before credentials
+    are sent. The host name is not checked: panels are reached by IP address.
+    """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.set_ciphers(_CIPHERS)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    context.load_verify_locations(cadata=pem)
+    return context
+
+
 # Built at import: loading the CA store blocks, and Home Assistant imports off the loop.
 _VERIFYING_CONTEXT = _ssl_context(verify=True)
 _UNVERIFIED_CONTEXT = _ssl_context(verify=False)
@@ -121,18 +138,26 @@ class LupusClient:
         *,
         https: bool = False,
         verify_ssl: bool = True,
+        pinned_certificate: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         token_ttl: float = TOKEN_TTL,
         clock: Callable[[], float] | None = None,
     ) -> None:
-        """Create a client. ``host`` may include a port. ``clock`` defaults to monotonic."""
+        """Create a client. ``host`` may include a port. ``clock`` defaults to monotonic.
+
+        ``pinned_certificate`` (PEM) makes an HTTPS client accept only that certificate;
+        it replaces ``verify_ssl``.
+        """
         self._session = session
         self._base_url = f"{'https' if https else 'http'}://{host}"
         credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
         self._auth_header = f"Basic {credentials}"
-        self._ssl_context = (
-            _UNVERIFIED_CONTEXT if https and not verify_ssl else _VERIFYING_CONTEXT
-        )
+        if https and pinned_certificate:
+            self._ssl_context = pinned_context(pinned_certificate)
+        else:
+            self._ssl_context = (
+                _UNVERIFIED_CONTEXT if https and not verify_ssl else _VERIFYING_CONTEXT
+            )
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._token_ttl = token_ttl
         self._clock = clock or time.monotonic

@@ -16,7 +16,7 @@ from lupus.models import Camera
 from . import LupusConfigEntry
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import LupusSlowCoordinator
-from .entity import panel_device_id, unique_id
+from .entity import camera_identifier, panel_device_id, unique_id
 
 PARALLEL_UPDATES = 0
 
@@ -34,11 +34,6 @@ def _part(frame: bytes) -> bytes:
     )
 
 
-def camera_identifier(entry_id: str, slot: int) -> tuple[str, str]:
-    """Device registry identifier of one camera."""
-    return (DOMAIN, f"{entry_id}_cam{slot}")
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: LupusConfigEntry,
@@ -50,6 +45,7 @@ async def async_setup_entry(
 
     @callback
     def add() -> None:
+        known.intersection_update({c.slot for c in coordinator.panel.cameras})
         new = []
         for camera in coordinator.panel.cameras:
             if camera.slot not in known:

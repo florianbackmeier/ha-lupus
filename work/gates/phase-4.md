@@ -23,4 +23,4 @@ See `work/reviews/phase-4.md`: Opus `ha`, `security` and `parity`. One critical 
 1. Read this report and `work/reviews/phase-4.md`; decide whether a second Opus pass over the fixes is wanted before Phase 5.
 2. Record the confirmation here and sign off Phase 4.
 
-**PENDING OWNER**
+**SIGNED OFF by the owner ("Sign off Phase 5", read as: Phase 4 signed off, start Phase 5), 2026-12-17.** No second Opus pass over the fixes was requested.

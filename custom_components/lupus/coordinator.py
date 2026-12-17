@@ -17,6 +17,7 @@ from lupus import (
 )
 from lupus.models import Camera, Device, LogEntry, PanelStatus
 
+from .stale import StaleDevices
 from .const import CONF_DEVICE_IDS, DOMAIN, FAST_INTERVAL, SLOW_INTERVAL
 
 if TYPE_CHECKING:
@@ -124,6 +125,7 @@ class LupusFastCoordinator(_LupusCoordinator):
             hass, entry, panel, "fast", FAST_INTERVAL, lambda: panel.async_update_fast()
         )
         self._reachable: dict[str, bool] = {}
+        self._stale = StaleDevices(hass, entry.entry_id)
 
     def _log_unavailable(self) -> None:
         self._log_once()
@@ -131,6 +133,7 @@ class LupusFastCoordinator(_LupusCoordinator):
     def _after_update(self, snapshot: PanelSnapshot) -> None:
         self._log_reachability(snapshot)
         self._remember_device_ids(snapshot)
+        self._stale.update(self.panel)
 
     def _log_reachability(self, snapshot: PanelSnapshot) -> None:
         # Ids only: a device name would put personal text into the log.

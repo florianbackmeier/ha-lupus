@@ -21,7 +21,8 @@ from lupus import LupusClient, LupusPanel
 from lupus.models import DeviceType
 
 from .code import CodeLock
-from .const import CONF_CODE, DOMAIN, MANUFACTURER
+from .const import CONF_CERTIFICATE, CONF_CODE, DOMAIN, MANUFACTURER
+from .stale import may_remove
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
 from .entity import PANEL_NAME, panel_identifier
 from .services import async_setup_services
@@ -78,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
         entry.data[CONF_PASSWORD],
         https=entry.data[CONF_SSL],
         verify_ssl=verify_ssl,
+        pinned_certificate=None if verify_ssl else entry.data.get(CONF_CERTIFICATE),
     )
     panel = LupusPanel(client)
     fast = LupusFastCoordinator(hass, entry, panel)
@@ -118,6 +120,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: LupusConfigEntry, device_entry: dr.DeviceEntry
+) -> bool:
+    """Let the user delete a device the panel no longer reports (never a live one)."""
+    return may_remove(entry.entry_id, entry.runtime_data.panel, device_entry.identifiers)
 
 
 def _issue_id(entry: LupusConfigEntry) -> str:

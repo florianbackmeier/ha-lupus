@@ -2,8 +2,8 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slices 0-8 done; gate run and review fixes done (D-28, D-29). **Gate report written, PENDING OWNER:** `work/gates/phase-4.md`.
-**Last gate:** Phase 3 signed off; Phase 2 signed off by the owner ("Start Phase 3").
+**Current phase:** 5 — in progress (Phase 4 signed off by the owner). Slices: A stale devices, B TLS pinning and live-client probe, C quality-scale rules, D README and migration guides, E mutation score, gate.
+**Last gate:** Phase 4 signed off (work/gates/phase-4.md).
 
 ## Done in Phase 0
 - Tasks 2–9, 12, 13 (2026-12-15): references, vendored HA guidance, library and integration

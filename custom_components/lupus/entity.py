@@ -14,25 +14,16 @@ from lupus import LupusError
 from lupus.models import Device
 
 from .const import DOMAIN, MANUFACTURER
+from .identifiers import (
+    camera_identifier as camera_identifier,
+    device_identifier as device_identifier,
+    panel_identifier as panel_identifier,
+    unique_id as unique_id,
+)
 from .coordinator import LupusFastCoordinator
 
 if TYPE_CHECKING:
     from . import LupusConfigEntry
-
-
-def panel_identifier(entry_id: str) -> tuple[str, str]:
-    """Device registry identifier of the panel."""
-    return (DOMAIN, entry_id)
-
-
-def device_identifier(entry_id: str, device_id: str) -> tuple[str, str]:
-    """Device registry identifier of one panel device."""
-    return (DOMAIN, f"{entry_id}_{device_id}")
-
-
-def unique_id(entry_id: str, device_id: str, key: str) -> str:
-    """Entity unique id."""
-    return f"{entry_id}_{device_id}_{key}"
 
 
 def _text(value: object) -> str | None:
@@ -147,6 +138,10 @@ def async_add_device_entities(
 
     @callback
     def add() -> None:
+        # A device that left and comes back must get its entities again.
+        known.intersection_update(
+            {k for k in known if k[0] in coordinator.data.devices}
+        )
         new: list[LupusEntity] = []
         for device_id, device in coordinator.data.devices.items():
             for key, factory in build(device_id, device):
