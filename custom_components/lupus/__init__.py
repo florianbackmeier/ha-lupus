@@ -19,8 +19,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from lupus import LupusClient, LupusPanel
 
 from .services import async_setup_services
-from .const import CONF_CODE, DOMAIN
-from .entity import panel_device_info
+from .const import CONF_CODE, DOMAIN, MANUFACTURER
+from .entity import PANEL_NAME, panel_identifier
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -66,12 +66,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LupusConfigEntry) -> boo
     slow = LupusSlowCoordinator(hass, entry, panel)
     entry.runtime_data = LupusData(client=client, panel=panel, fast=fast, slow=slow)
 
-    info = panel_device_info(entry.entry_id)
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers=info["identifiers"],
-        name=info["name"],
-        manufacturer=info["manufacturer"],
+        identifiers={panel_identifier(entry.entry_id)},
+        name=PANEL_NAME,
+        manufacturer=MANUFACTURER,
     )
     await fast.async_config_entry_first_refresh()
     # The slow cycle reads many forms; it must not delay setup or fail it.
