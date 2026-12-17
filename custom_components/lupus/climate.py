@@ -1,6 +1,7 @@
 """Climate: radiator thermostats (type 79)."""
 
-from collections.abc import Iterable
+from functools import partial
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -33,9 +34,9 @@ async def async_setup_entry(
     """Add a climate entity for every thermostat."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type is DeviceType.THERMOSTAT:
-            yield "thermostat", Thermostat(coordinator, device_id)
+            yield "thermostat", partial(Thermostat, coordinator, device_id)
 
     async_add_device_entities(entry, async_add_entities, build)
 

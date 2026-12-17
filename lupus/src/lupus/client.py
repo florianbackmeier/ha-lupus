@@ -323,12 +323,13 @@ class LupusClient:
                     )
                 async for chunk in response.content.iter_any():
                     yield chunk
-        except TimeoutError as err:
-            raise LupusTimeoutError("Timeout reading the camera stream") from err
+        except TimeoutError:
+            raise LupusTimeoutError("Timeout reading the camera stream") from None
         except (aiohttp.ClientError, OSError) as err:
+            # ``from None``: aiohttp errors can carry the request URL (camera secrets).
             raise LupusConnectionError(
                 f"Cannot reach the panel: {type(err).__name__}"
-            ) from err
+            ) from None
 
     async def logout(self) -> None:
         """Call ``/action/logout`` once; never raises for transport errors.

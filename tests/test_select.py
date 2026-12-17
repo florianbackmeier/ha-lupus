@@ -47,7 +47,8 @@ from .helpers_actuators import (
     writes,
 )
 
-SID = "syn-01"
+# Type 17 (keypad outdoor): response selects exist on types 7, 17, 37 and 81 only (D-29).
+SID = "syn-04"
 PRESENT = {
     "sresp_button_123": "panic",
     "sresp_button_456": "fire",
@@ -115,6 +116,55 @@ async def test_registration(
     assert registered.translation_key == key
     assert registered.entity_category is EntityCategory.CONFIG
     assert registered.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize(
+    "sid",
+    [
+        pytest.param("syn-04", id="type-17"),
+        pytest.param("syn-05", id="type-37"),
+        pytest.param("syn-13", id="type-81"),
+    ],
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_response_selects_exist_on_the_allowed_types(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    sid: str,
+) -> None:
+    set_form(fake_panel, sid, **RESPONSE_FORM)
+    await ready(hass, mock_config_entry)
+
+    assert has_entity(hass, mock_config_entry, SELECT, "sresp_emergency", sid)
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize(
+    "sid",
+    [
+        pytest.param("syn-01", id="contact-4"),
+        pytest.param("syn-02", id="type-5"),
+        pytest.param("syn-03", id="type-9"),
+        pytest.param("syn-08", id="dimmer-66"),
+        pytest.param("syn-15", id="outlet-53"),
+    ],
+)
+@pytest.mark.parametrize("key", list(PRESENT))
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_the_type_decides_so_other_devices_get_no_response_select(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    sid: str,
+    key: str,
+) -> None:
+    """Every ssform carries the sresp fields; a smoke detector must not get selects."""
+    set_form(fake_panel, sid, **RESPONSE_FORM)
+    await ready(hass, mock_config_entry)
+
+    assert not has_entity(hass, mock_config_entry, SELECT, key, sid)
     await unload(hass, mock_config_entry)
 
 

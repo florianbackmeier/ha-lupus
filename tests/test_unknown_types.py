@@ -49,7 +49,18 @@ async def test_unknown_device_gets_a_diagnostic_raw_status_sensor(
     registered = registry_entry(hass, mock_config_entry, SENSOR, "raw_status", "dev-u")
 
     assert registered.entity_category is EntityCategory.DIAGNOSTIC
-    assert registered.disabled_by is None
+    # device-mapping 7 marks the raw status as disabled by default (the cross).
+    assert registered.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_enabled_raw_status_sensor_shows_the_status_text(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    set_sensors(fake_panel, add=[sensor_row("dev-u", 33, status=STATUS)])
+    await load(hass, mock_config_entry)
+
     assert state_of(hass, mock_config_entry, SENSOR, "raw_status", "dev-u") == STATUS
     await unload(hass, mock_config_entry)
 
@@ -67,6 +78,7 @@ async def test_known_types_get_no_raw_status_and_no_issue(
     await unload(hass, mock_config_entry)
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_raw_status_follows_a_later_poll(
     hass: HomeAssistant,
     fake_panel: FakePanel,

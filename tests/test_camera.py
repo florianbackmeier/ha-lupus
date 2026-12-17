@@ -8,7 +8,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from aiohttp import ClientPayloadError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.camera import async_get_image
 from homeassistant.const import Platform
@@ -373,12 +372,12 @@ async def test_a_second_stream_is_refused_while_one_is_open(
     await first.content.readany()
 
     second = await client.get(f"/api/camera_proxy_stream/{entity_id}")
-    # HA has already sent the 200 headers when the translated error is raised, so the
-    # refusal shows as a broken payload and not as an HTTP error status.
-    with pytest.raises(ClientPayloadError):
-        await asyncio.wait_for(second.read(), 10)
+    # The handler reads the first frame before it prepares the response, so the
+    # refusal is a real HTTP error status instead of a broken 200.
+    body = await asyncio.wait_for(second.read(), 10)
 
-    assert second.status == 200
+    assert second.status in (500, 502)
+    assert not any(frame in body for frame in fake_panel.camera_frames)
     assert fake_panel.max_open_streams == 1
     first.close()
     assert await settled(fake_panel) == 0
@@ -459,4 +458,70 @@ async def test_the_camera_platform_has_no_entity_translation_keys(
     await ready(hass, mock_config_entry)
 
     assert translation_keys(hass, mock_config_entry, CAMERA) == set()
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize(
+    ("fake_args"),
+    [
+        pytest.param({"camera_status": 500}, id="panel-500"),
+        pytest.param({"camera_status": 401}, id="panel-401"),
+        pytest.param({"camera_frames": [b"\xff\xd8 truncated"]}, id="no-frame"),
+        pytest.param({"camera_frames": []}, id="empty-stream"),
+    ],
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_the_proxy_answers_an_error_status_when_there_is_no_frame(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+    fake_args: dict[str, Any],
+) -> None:
+    entity_id = await ready(hass, mock_config_entry)
+    for name, value in fake_args.items():
+        setattr(fake_panel, name, value)
+
+    response = await (await hass_client()).get(f"/api/camera_proxy_stream/{entity_id}")
+    await response.read()
+
+    assert response.status in (500, 502)
+    assert await settled(fake_panel) == 0
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_the_stream_slot_is_free_again_after_the_client_goes_away(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """The handler closes the library generator itself when the client disconnects."""
+    entity_id = await ready(hass, mock_config_entry)
+    fake_panel.camera_endless = True
+    client = await hass_client()
+    first = await client.get(f"/api/camera_proxy_stream/{entity_id}")
+    await first.content.readany()
+
+    first.close()
+    assert await settled(fake_panel) == 0
+    second = await client.get(f"/api/camera_proxy_stream/{entity_id}")
+    data = await second.content.readany()
+
+    assert second.status == 200
+    assert data
+    second.close()
+    assert await settled(fake_panel) == 0
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_the_camera_has_no_stream_feature(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """No ``stream_source``: only the MJPEG proxy, so ``CameraEntityFeature.STREAM`` is off."""
+    entity_id = await ready(hass, mock_config_entry)
+
+    assert get_state(hass, entity_id).attributes["supported_features"] == 0
     await unload(hass, mock_config_entry)

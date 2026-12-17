@@ -30,6 +30,7 @@ turn_on_for:
     entity:
       integration: lupus
       domain: switch
+      device_class: outlet
   fields:
     duration:
       required: true

@@ -74,7 +74,11 @@ ALL_KEYS = (
 SPECS: dict[str, tuple[SensorDeviceClass | None, str | None, SensorStateClass]] = {
     "temperature": (SensorDeviceClass.TEMPERATURE, "°C", SensorStateClass.MEASUREMENT),
     "humidity": (SensorDeviceClass.HUMIDITY, "%", SensorStateClass.MEASUREMENT),
-    "wind_direction": (None, "°", SensorStateClass.MEASUREMENT),
+    "wind_direction": (
+        SensorDeviceClass.WIND_DIRECTION,
+        "°",
+        SensorStateClass.MEASUREMENT_ANGLE,
+    ),
     "wind_speed": (SensorDeviceClass.WIND_SPEED, "km/h", SensorStateClass.MEASUREMENT),
     "wind_gust": (SensorDeviceClass.WIND_SPEED, "km/h", SensorStateClass.MEASUREMENT),
     "atmospheric_pressure": (

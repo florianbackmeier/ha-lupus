@@ -135,7 +135,7 @@ and `sresp_emergency` include 3 `doorbell`; `456`/`789` have neither 3 nor 0;
 
 | Type | Device | Primary entity | Extras |
 |---|---|---|---|
-| 24 | Power switch, relay 1/2-channel | **switch** (`outlet`) | number `auto_off` (min, 0..180, cfg, restores its value) used as `pd` on the next switch-on; action `turn_on_for` (duration); select `switch_mode` (`switch`/`push_button` from `always_off`, cfg ✗; read source ⚠ VERIFY, API ref §8.11); power/energy sensors only if the tokens are present |
+| 24 | Power switch, relay 1/2-channel | **switch** (`outlet`) | number `auto_off` (min, 0..180, cfg, restores its value) used as `pd` on the next switch-on; action `turn_on_for` (duration); select `switch_mode` (`switch`/`push_button` from `always_off`, cfg ✗; read from `always_off` in the edit form); power/energy: see §8 |
 | 48 | Power switch meter | **switch** (`outlet`) | as 24, plus sensor `power` (W) and sensor `energy` (kWh, `total_increasing`) |
 | 53 | Power switch | **switch** (`outlet`) | as 24 |
 | 66 | Dimmer / light switch V2 / in-wall relay V3 | **light**: `brightness` if `level` is reported, else `ColorMode.ONOFF` (⚠ VERIFY per firmware) | `auto_off` number; power/energy if present |

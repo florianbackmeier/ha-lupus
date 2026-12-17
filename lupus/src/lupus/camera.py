@@ -40,6 +40,11 @@ def passthru_path(camera: Camera) -> str:
     if not parts.hostname:
         raise LupusCameraError("The camera URL has no host")
     path = parts.path.removeprefix("/")
+    if any(char in path for char in "&=#?"):
+        raise LupusCameraError("The camera URL path contains reserved characters")
+    keys = {pair.partition("=")[0].lower() for pair in parts.query.split("&")}
+    if keys & {"cam", "cmd"}:
+        raise LupusCameraError("The camera URL query would override the proxy slot")
     query = f"&{parts.query}" if parts.query else ""
     # ioBroker appends the camera's own query unencoded, as extra parameters.
     return f"/action/passthru?cam={camera.slot}&cmd={path}{query}"
@@ -63,6 +68,7 @@ class CameraAccess:
         self._clock = clock
         self._stills: dict[int, tuple[float, bytes]] = {}
         self._fetches: dict[int, asyncio.Future[bytes]] = {}
+        self._still_gate = asyncio.Semaphore(1)
         self._streaming = False
         self._stream_task: asyncio.Task[object] | None = None
 
@@ -83,7 +89,9 @@ class CameraAccess:
         future: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
         self._fetches[slot] = future
         try:
-            frame = await self._fetch_frame(camera)
+            # One still at a time across slots: the panel's CPU is weak (rule 7).
+            async with self._still_gate:
+                frame = await self._fetch_frame(camera)
         except BaseException as err:
             future.set_exception(
                 err if isinstance(err, Exception) else LupusCameraError("cancelled")

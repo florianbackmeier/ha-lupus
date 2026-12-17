@@ -16,7 +16,7 @@ from homeassistant.components.switch import DOMAIN as SWITCH
 from homeassistant.components.switch import SwitchDeviceClass
 from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceNotSupported
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.yaml import parse_yaml
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
@@ -582,4 +582,59 @@ async def test_translation_keys_exist_in_en_and_de(
     assert set(CONFIG_KEYS) <= keys
     assert entries(hass, mock_config_entry, SWITCH)
     assert_translated(SWITCH, keys | set(CONFIG_KEYS))
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize("how", ["removed", "disabled-by-the-user"])
+async def test_a_removed_or_disabled_auto_off_number_sends_no_auto_off(
+    hass: HomeAssistant,
+    fake_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+    how: str,
+) -> None:
+    """Once the number is gone the delay it held no longer applies to ``turn_on``."""
+    registry = er.async_get(hass)
+    mock_config_entry.add_to_hass(hass)
+    preregistered = registry.async_get_or_create(
+        NUMBER,
+        DOMAIN,
+        unique_id(mock_config_entry.entry_id, SWITCH_SID, "auto_off"),
+        config_entry=mock_config_entry,
+        suggested_object_id="device_15_auto_off",
+        disabled_by=er.RegistryEntryDisabler.USER if how != "removed" else None,
+    )
+    await load(hass, mock_config_entry)
+    number = preregistered.entity_id
+    if how == "removed":
+        await set_auto_off(hass, mock_config_entry, 5)
+        registry.async_remove(number)
+        await hass.async_block_till_done()
+
+    await call(hass, "turn_on", outlet(hass, mock_config_entry))
+
+    assert writes(fake_panel) == [exec_write(SWITCH_AZ, "sw=on&pd=")]
+    await unload(hass, mock_config_entry)
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_turn_on_for_is_not_available_on_a_setting_switch(
+    hass: HomeAssistant, fake_panel: FakePanel, mock_config_entry: MockConfigEntry
+) -> None:
+    """The action targets outlets only (device class filter), not the bypass switch."""
+    prepare_config_forms(fake_panel)
+    await load(hass, mock_config_entry)
+    await read_all_forms(hass, mock_config_entry)
+
+    with pytest.raises(ServiceNotSupported):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE,
+            {
+                "entity_id": eid(hass, mock_config_entry, SWITCH, "bypass", "syn-01"),
+                "duration": timedelta(minutes=1),
+            },
+            blocking=True,
+        )
+
+    assert fake_panel.writes == []
     await unload(hass, mock_config_entry)

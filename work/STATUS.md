@@ -2,7 +2,7 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slice 0 done. Slices 1-6 (switch, light, cover, climate, lock, button, device numbers) implemented, committed in one batch; slice 7 (config selects) and 8 (camera) open.
+**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slices 0-8 done; gate reviews run, fixes in progress (D-29). Gate report: `work/gates/phase-4.md` (PENDING OWNER once written).
 **Last gate:** Phase 3 signed off; Phase 2 signed off by the owner ("Start Phase 3").
 
 ## Done in Phase 0
@@ -80,3 +80,12 @@ Cross-session memory. Claude Code updates this at the end of every session. Keep
 - Docs rules (README) and `dependency-transparency` stay `todo` until Phases 5/6.
 - Open after the gate: reconfigure probe may overlap a poll on a loaded entry (rule 7); TLS pinning and the Phase 3 leftovers are Phase 4 item 0 (D-27).
 - `via_device_id` and the registry lookups pass on the HA 2026.11.0 CI job.
+
+## Open ⚠ VERIFY items after Phase 4 (need hardware or captures)
+- Cover: panel level 100 = fully open (cover.py); `turn_time` unit; shutter level direction.
+- Light: type 66 `level` presence per firmware; `hue_cmode`; colour-temperature scale (mired vs linear).
+- Thermostat: 5-30 °C range.
+- Nuki: `nuki` field and state tokens, door-contact link, status sensor (no capture).
+- Camera: the second connection while polling (API reference §8 item 12), real stream behaviour.
+- Detectors: re-learned device keeps its id; exit-delay `arming`; motion while disarmed; type 14 smoke vs heat; type 21; `alarm_reason` value set.
+- Log tokens for arm, disarm, tamper, power and contact; IR `upicrows` shape; meter factor range; keypad enum values.

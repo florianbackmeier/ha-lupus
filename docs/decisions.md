@@ -264,3 +264,25 @@ Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
   panel takes all three together and a missing one would be written as 0.
 - Open: cover direction (level 100 = open), the 5–30 °C thermostat range and `turn_time`'s
   unit are ⚠ VERIFY on hardware.
+
+## D-29 — Phase 4 gate decisions (accepted)
+
+- **Admin-only settings.** The setting switches (bypass, bypass tamper, latch report, slat
+  turning), the response and mode selects and the device numbers need an admin user
+  (`async_require_admin`). A call without a user (automation) is allowed, as for admin
+  services. Reason: a non-admin could otherwise bypass a sensor or change a panic
+  response without disarming (D-25).
+- **Alarm code guards the door.** When an alarm code is stored, the Nuki lock sets
+  `code_format` and needs the code for lock, unlock and open, through the same hashed
+  compare and lockout as the alarm panel (D-7).
+- **Response selects only on types 7, 17, 37 and 81** (ioBroker lupusec.ts:663). Every ssform
+  carries the `sresp_*` fields, so the type decides.
+- **Camera stills** are fetched one at a time across slots and a stream is closed explicitly
+  when its HA client goes away. The camera URL path may not contain `& = # ?` and its
+  query may not use `cam` or `cmd`.
+- **Camera flag.** The camera does not set `CameraEntityFeature.STREAM`: it has no
+  `stream_source`, only the MJPEG proxy.
+- `raw_status` is disabled by default (mapping §7).
+- **Deferred to Phase 5 (owner decision at the gate):** TLS pinning with
+  `aiohttp.Fingerprint`, probing the reconfigure flow through the live client,
+  `async_remove_config_entry_device`, a Nuki capture for the status sensor and door link.

@@ -1,6 +1,7 @@
 """Buttons: the learned modes of IR controllers (type 52)."""
 
-from collections.abc import Iterable
+from functools import partial
+from collections.abc import Callable, Iterable
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
@@ -23,12 +24,12 @@ async def async_setup_entry(
     """Add one button per learned mode as the controller reports them."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         if device.type is not DeviceType.IR_CONTROLLER:
             return
-        yield "query_leds", QueryLeds(coordinator, device_id)
+        yield "query_leds", partial(QueryLeds, coordinator, device_id)
         for mode in device.ir_modes:
-            yield f"mode_{mode}", IrMode(coordinator, device_id, mode)
+            yield f"mode_{mode}", partial(IrMode, coordinator, device_id, mode)
 
     async_add_device_entities(entry, async_add_entities, build)
 
@@ -46,7 +47,9 @@ class IrMode(LupusEntity, ButtonEntity):
     @property
     def name(self) -> str:
         """The label the panel stores for the mode."""
-        return self.device.ir_modes.get(self._mode, f"Mode {self._mode}")
+        device = self.coordinator.data.devices.get(self._device_id or "")
+        labels = {} if device is None else device.ir_modes
+        return labels.get(self._mode, f"Mode {self._mode}")
 
     async def async_press(self) -> None:
         """Send the mode."""

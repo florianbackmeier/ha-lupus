@@ -15,7 +15,7 @@ from lupus import LupusError
 from lupus.models import ArmMode
 
 from . import LupusConfigEntry
-from .code import verify_code
+from .code import async_check_code
 from .const import (
     CONF_CODE,
     CONF_HOME1,
@@ -139,21 +139,7 @@ class AreaAlarmPanel(LupusEntity, AlarmControlPanelEntity):
         return CodeFormat.NUMBER if self._entry.options.get(CONF_CODE) else None
 
     async def _check_code(self, code: str | None) -> None:
-        stored = self._entry.options.get(CONF_CODE)
-        if not stored:
-            return
-        lock = self._entry.runtime_data.code_lock
-        if lock.locked:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="code_locked"
-            )
-        # PBKDF2 is deliberately slow; keep it off the event loop.
-        if not await self.hass.async_add_executor_job(verify_code, code, stored):
-            lock.failed()
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="invalid_code"
-            )
-        lock.succeeded()
+        await async_check_code(self.hass, self._entry, code)
 
     async def _set_mode(self, mode: ArmMode) -> None:
         try:

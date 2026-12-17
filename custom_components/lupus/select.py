@@ -1,5 +1,6 @@
 """Selects: the response a device triggers and the mode of an outlet."""
 
+from functools import partial
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
@@ -47,6 +48,16 @@ RESPONSES: dict[str, dict[str, int]] = {
     **{f"sresp_button_{n}": _BUTTONS for n in range(1, 5)},
 }
 MODES = {"switch": 0, "push_button": 1}
+# Only these carry button responses; every ssform has the fields (real capture), so the
+# type decides (ioBroker lupusec.ts:663).
+RESPONSE_TYPES = frozenset(
+    {
+        DeviceType.PANIC_BUTTON,
+        DeviceType.KEYPAD_OUTDOOR,
+        DeviceType.KEYPAD,
+        DeviceType.SMART_SWITCH,
+    }
+)
 OUTLET_TYPES = frozenset(
     {DeviceType.POWER_SWITCH, DeviceType.POWER_SWITCH_METER, DeviceType.POWER_SWITCH_V2}
 )
@@ -81,6 +92,7 @@ SELECTS = (
             setting=name,
             values=values,
             read=_response(name),
+            types=RESPONSE_TYPES,
         )
         for name, values in RESPONSES.items()
     ),
@@ -106,14 +118,14 @@ async def async_setup_entry(
     """Add selects for the settings a device's form carries."""
     coordinator = entry.runtime_data.fast
 
-    def build(device_id: str, device: Device) -> Iterable[tuple[str, LupusEntity]]:
+    def build(device_id: str, device: Device) -> Iterable[tuple[str, Callable[[], LupusEntity]]]:
         for description in SELECTS:
             if (description.types is None or device.type in description.types) and (
                 description.read(device) is not None
             ):
                 yield (
                     description.key,
-                    ResponseSelect(coordinator, device_id, description),
+                    partial(ResponseSelect, coordinator, device_id, description),
                 )
 
     async_add_device_entities(entry, async_add_entities, build)
@@ -143,6 +155,7 @@ class ResponseSelect(LupusEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Write the option's value."""
+        await self.async_require_admin()
         description = self.entity_description
         await self.async_command(
             self.coordinator.panel.async_set_device_config(

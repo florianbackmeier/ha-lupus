@@ -58,7 +58,7 @@
     'state': 'switch',
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_emergency_response-entry]
+# name: test_snapshot_full_fixture[select.device_4_emergency_response-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -116,11 +116,11 @@
     'config_entry_id': <ANY>,
     'config_subentry_id': None,
     'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-01')]>,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-04')]>,
     'disabled_by': None,
     'domain': 'select',
     'entity_category': <EntityCategory.CONFIG: 'config'>,
-    'entity_id': 'select.device_1_emergency_response',
+    'entity_id': 'select.device_4_emergency_response',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -139,14 +139,14 @@
     'suggested_object_id': None,
     'supported_features': 0,
     'translation_key': 'sresp_emergency',
-    'unique_id': '01LUPUSTESTENTRY00000000A_syn-01_sresp_emergency',
+    'unique_id': '01LUPUSTESTENTRY00000000A_syn-04_sresp_emergency',
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_emergency_response-state]
+# name: test_snapshot_full_fixture[select.device_4_emergency_response-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 1 Emergency response',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 4 Emergency response',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'doorbell',
         'burglar',
@@ -196,14 +196,14 @@
       ]),
     }),
     'context': <ANY>,
-    'entity_id': 'select.device_1_emergency_response',
+    'entity_id': 'select.device_4_emergency_response',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'emergency',
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_button_1-entry]
+# name: test_snapshot_full_fixture[select.device_4_response_of_button_1-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -261,11 +261,11 @@
     'config_entry_id': <ANY>,
     'config_subentry_id': None,
     'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-01')]>,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-04')]>,
     'disabled_by': None,
     'domain': 'select',
     'entity_category': <EntityCategory.CONFIG: 'config'>,
-    'entity_id': 'select.device_1_response_of_button_1',
+    'entity_id': 'select.device_4_response_of_button_1',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -284,14 +284,14 @@
     'suggested_object_id': None,
     'supported_features': 0,
     'translation_key': 'sresp_button_1',
-    'unique_id': '01LUPUSTESTENTRY00000000A_syn-01_sresp_button_1',
+    'unique_id': '01LUPUSTESTENTRY00000000A_syn-04_sresp_button_1',
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_button_1-state]
+# name: test_snapshot_full_fixture[select.device_4_response_of_button_1-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 1 Response of button 1',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 4 Response of button 1',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'no_answer',
         'burglar',
@@ -341,14 +341,14 @@
       ]),
     }),
     'context': <ANY>,
-    'entity_id': 'select.device_1_response_of_button_1',
+    'entity_id': 'select.device_4_response_of_button_1',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'no_answer',
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_1_2_3-entry]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_1_2_3-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -406,11 +406,11 @@
     'config_entry_id': <ANY>,
     'config_subentry_id': None,
     'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-01')]>,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-04')]>,
     'disabled_by': None,
     'domain': 'select',
     'entity_category': <EntityCategory.CONFIG: 'config'>,
-    'entity_id': 'select.device_1_response_of_buttons_1_2_3',
+    'entity_id': 'select.device_4_response_of_buttons_1_2_3',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -429,14 +429,14 @@
     'suggested_object_id': None,
     'supported_features': 0,
     'translation_key': 'sresp_button_123',
-    'unique_id': '01LUPUSTESTENTRY00000000A_syn-01_sresp_button_123',
+    'unique_id': '01LUPUSTESTENTRY00000000A_syn-04_sresp_button_123',
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_1_2_3-state]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_1_2_3-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 1 Response of buttons 1+2+3',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 4 Response of buttons 1+2+3',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'doorbell',
         'burglar',
@@ -486,14 +486,14 @@
       ]),
     }),
     'context': <ANY>,
-    'entity_id': 'select.device_1_response_of_buttons_1_2_3',
+    'entity_id': 'select.device_4_response_of_buttons_1_2_3',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'panic',
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_4_5_6-entry]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_4_5_6-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -550,11 +550,11 @@
     'config_entry_id': <ANY>,
     'config_subentry_id': None,
     'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-01')]>,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-04')]>,
     'disabled_by': None,
     'domain': 'select',
     'entity_category': <EntityCategory.CONFIG: 'config'>,
-    'entity_id': 'select.device_1_response_of_buttons_4_5_6',
+    'entity_id': 'select.device_4_response_of_buttons_4_5_6',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -573,14 +573,14 @@
     'suggested_object_id': None,
     'supported_features': 0,
     'translation_key': 'sresp_button_456',
-    'unique_id': '01LUPUSTESTENTRY00000000A_syn-01_sresp_button_456',
+    'unique_id': '01LUPUSTESTENTRY00000000A_syn-04_sresp_button_456',
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_4_5_6-state]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_4_5_6-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 1 Response of buttons 4+5+6',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 4 Response of buttons 4+5+6',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'burglar',
         'smoke',
@@ -629,14 +629,14 @@
       ]),
     }),
     'context': <ANY>,
-    'entity_id': 'select.device_1_response_of_buttons_4_5_6',
+    'entity_id': 'select.device_4_response_of_buttons_4_5_6',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'fire',
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_7_8_9-entry]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_7_8_9-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
       None,
@@ -693,11 +693,11 @@
     'config_entry_id': <ANY>,
     'config_subentry_id': None,
     'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-01')]>,
+    'device_id': <DeviceEntry identifiers=[('lupus', '01LUPUSTESTENTRY00000000A_syn-04')]>,
     'disabled_by': None,
     'domain': 'select',
     'entity_category': <EntityCategory.CONFIG: 'config'>,
-    'entity_id': 'select.device_1_response_of_buttons_7_8_9',
+    'entity_id': 'select.device_4_response_of_buttons_7_8_9',
     'has_entity_name': True,
     'hidden_by': None,
     'icon': None,
@@ -716,14 +716,14 @@
     'suggested_object_id': None,
     'supported_features': 0,
     'translation_key': 'sresp_button_789',
-    'unique_id': '01LUPUSTESTENTRY00000000A_syn-01_sresp_button_789',
+    'unique_id': '01LUPUSTESTENTRY00000000A_syn-04_sresp_button_789',
     'unit_of_measurement': None,
   })
 # ---
-# name: test_snapshot_full_fixture[select.device_1_response_of_buttons_7_8_9-state]
+# name: test_snapshot_full_fixture[select.device_4_response_of_buttons_7_8_9-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 1 Response of buttons 7+8+9',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Device 4 Response of buttons 7+8+9',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'burglar',
         'smoke',
@@ -772,7 +772,7 @@
       ]),
     }),
     'context': <ANY>,
-    'entity_id': 'select.device_1_response_of_buttons_7_8_9',
+    'entity_id': 'select.device_4_response_of_buttons_7_8_9',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,

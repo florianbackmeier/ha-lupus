@@ -15,8 +15,9 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from pytest_homeassistant.common import MockConfigEntry
 from syrupy.assertion import SnapshotAssertion
+from syrupy.filters import props
 
 from custom_components.lupus.entity import unique_id
 from lupus.testing import FakePanel
@@ -100,7 +101,18 @@ async def test_snapshot_full_fixture(
 ) -> None:
     await load(hass, mock_config_entry)
 
-    await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
+    # Home Assistant 2026.11 does not store ``temperature_unit`` in the registry
+    # capabilities and newer versions do, so the key is left out of the comparison.
+    version_dependent = props("temperature_unit")
+    for entry in er.async_entries_for_config_entry(
+        entity_registry, mock_config_entry.entry_id
+    ):
+        assert entry == snapshot(
+            name=f"{entry.entity_id}-entry", exclude=version_dependent
+        )
+        assert get_state(hass, entry.entity_id) == snapshot(
+            name=f"{entry.entity_id}-state", exclude=version_dependent
+        )
     await unload(hass, mock_config_entry)
 
 

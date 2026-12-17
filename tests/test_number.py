@@ -239,3 +239,44 @@ async def test_translation_keys_exist_in_en_and_de(
     assert entries(hass, mock_config_entry, NUMBER)
     assert_translated(NUMBER, translation_keys(hass, mock_config_entry, NUMBER))
     await unload(hass, mock_config_entry)
+
+
+@pytest.mark.parametrize(
+    ("restored", "expected"),
+    [
+        pytest.param(500, 180, id="above-max"),
+        pytest.param(181, 180, id="just-above"),
+        pytest.param(-5, 0, id="negative"),
+        pytest.param(90, 90, id="in-range"),
+    ],
+)
+async def test_a_restored_value_is_clamped_to_0_180(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    restored: int,
+    expected: int,
+) -> None:
+    mock_config_entry.add_to_hass(hass)
+    entity_id = preregister(
+        hass, mock_config_entry, NUMBER, SWITCH_SID, KEY, "device_15_auto_off"
+    )
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(entity_id, str(restored)),
+                {
+                    "native_max_value": 180,
+                    "native_min_value": 0,
+                    "native_step": 1,
+                    "native_unit_of_measurement": "min",
+                    "native_value": restored,
+                },
+            )
+        ],
+    )
+
+    await load(hass, mock_config_entry)
+
+    assert float(get_state(hass, entity_id).state) == expected
+    await unload(hass, mock_config_entry)

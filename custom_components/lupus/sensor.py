@@ -89,8 +89,10 @@ DEVICE_VALUES = (
         key="wind_direction",
         translation_key="wind_direction",
         types=_ROOM,
+        device_class=SensorDeviceClass.WIND_DIRECTION,
         native_unit_of_measurement=DEGREE,
-        state_class=SensorStateClass.MEASUREMENT,
+        # An angle must not be averaged arithmetically in statistics (350 and 10 degrees).
+        state_class=SensorStateClass.MEASUREMENT_ANGLE,
         value=_reading("wind_angle"),
     ),
     DeviceValue(
@@ -230,6 +232,7 @@ class RawStatus(LupusEntity, SensorEntity):
 
     _attr_translation_key = "raw_status"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: LupusFastCoordinator, device_id: str) -> None:
         """Create the sensor."""

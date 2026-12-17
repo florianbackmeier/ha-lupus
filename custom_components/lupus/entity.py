@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from collections.abc import Awaitable, Callable, Iterable
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -107,6 +107,18 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
         return device is not None and device.reachable
 
 
+    async def async_require_admin(self) -> None:
+        """Settings that weaken the alarm (bypass, responses) are for admins (D-25).
+
+        A call without a user (automation, internal) is allowed, as for admin services.
+        """
+        user_id = self._context.user_id if self._context else None
+        if user_id is None:
+            return
+        user = await self.hass.auth.async_get_user(user_id)
+        if user is None or not user.is_admin:
+            raise Unauthorized(context=self._context)
+
     async def async_command(self, call: Awaitable[None]) -> None:
         """Run a panel command; a library error becomes a translated HA error."""
         try:
@@ -123,11 +135,11 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
 def async_add_device_entities(
     entry: "LupusConfigEntry",
     async_add_entities: AddConfigEntryEntitiesCallback,
-    build: Callable[[str, Device], Iterable[tuple[str, LupusEntity]]],
+    build: Callable[[str, Device], Iterable[tuple[str, Callable[[], LupusEntity]]]],
 ) -> None:
     """Add entities for current devices and for devices (or values) that show up later.
 
-    ``build`` returns ``(key, entity)`` pairs for one device; a key is added once, so a
+    ``build`` returns ``(key, factory)`` pairs for one device; a key is added once, so a
     value that appears later (a learned IR mode, a form) adds only its own entity.
     """
     coordinator = entry.runtime_data.fast
@@ -137,10 +149,11 @@ def async_add_device_entities(
     def add() -> None:
         new: list[LupusEntity] = []
         for device_id, device in coordinator.data.devices.items():
-            for key, entity in build(device_id, device):
+            for key, factory in build(device_id, device):
+                # Entities are made only for new keys: their constructors scan the registry.
                 if (device_id, key) not in known:
                     known.add((device_id, key))
-                    new.append(entity)
+                    new.append(factory())
         async_add_entities(new)
 
     add()
