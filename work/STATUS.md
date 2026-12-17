@@ -2,7 +2,7 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slices 0-8 done; gate reviews run, fixes in progress (D-29). Gate report: `work/gates/phase-4.md` (PENDING OWNER once written).
+**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Slices 0-8 done; gate run and review fixes done (D-28, D-29). **Gate report written, PENDING OWNER:** `work/gates/phase-4.md`.
 **Last gate:** Phase 3 signed off; Phase 2 signed off by the owner ("Start Phase 3").
 
 ## Done in Phase 0
