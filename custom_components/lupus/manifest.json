@@ -13,7 +13,7 @@
     "lupus"
   ],
   "requirements": [
-    "lupus @ https://github.com/florianbackmeier/ha-lupus/archive/9a7581aedd35ac2be8a607495824a5fbe532242b.zip#subdirectory=lupus"
+    "lupus @ https://github.com/florianbackmeier/ha-lupus/archive/1fc8b37f703b1b49da91d6832887d94e5c64ce3f.zip#subdirectory=lupus"
   ],
   "version": "0.0.1"
 }
