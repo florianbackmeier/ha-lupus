@@ -244,6 +244,7 @@ async def test_ssl_options_reach_the_client(
         submitted["password"],
         https=submitted["ssl"],
         verify_ssl=submitted["verify_ssl"],
+        pinned_certificate=None,
     )
     awaited = [
         call.args[0] for call in client_cls.return_value.get_json.await_args_list
@@ -331,7 +332,14 @@ async def test_host_is_normalised_before_probe_and_storage(
 ) -> None:
     flow_id = await start_flow(hass)
 
-    with patch("custom_components.lupus.config_flow.LupusClient") as client_cls:
+    # ssl on with verify_ssl off pins the panel certificate; no real fetch in tests.
+    with (
+        patch("custom_components.lupus.config_flow.LupusClient") as client_cls,
+        patch(
+            "custom_components.lupus.config_flow.async_fetch_certificate",
+            AsyncMock(return_value="PEM"),
+        ),
+    ):
         client_cls.return_value.get_json = AsyncMock(side_effect=reachable_get_json)
         client_cls.return_value.logout = AsyncMock()
         result = await hass.config_entries.flow.async_configure(
@@ -781,7 +789,8 @@ async def test_reconfigure_success(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
-    assert entry.data == new | {"device_ids": FIXTURE_DEVICE_IDS}
+    # verify_ssl on: the reconfigure clears any pinned certificate.
+    assert entry.data == new | {"device_ids": FIXTURE_DEVICE_IDS, "certificate": None}
     assert len(mock_setup_entry.mock_calls) == 1
 
 

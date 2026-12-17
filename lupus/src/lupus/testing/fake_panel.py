@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import secrets
+import ssl
 import time
 import urllib.parse
 from collections.abc import Mapping
@@ -124,8 +125,14 @@ class FakePanel:
             path.stem: path.read_bytes() for path in sorted(folder.glob("*.txt"))
         }
 
-    async def start(self, host: str = "127.0.0.1", port: int = 0) -> None:
-        """Start serving. ``port=0`` picks a free port."""
+    async def start(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        *,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> None:
+        """Start serving. ``port=0`` picks a free port; ``ssl_context`` serves HTTPS."""
         self._load_fixture()
         app = web.Application()
         app.router.add_route("*", "/action/{name}", self._handle)
@@ -133,7 +140,7 @@ class FakePanel:
             app, handle_signals=False, access_log=None, handler_cancellation=True
         )
         await self._runner.setup()
-        site = web.TCPSite(self._runner, host, port)
+        site = web.TCPSite(self._runner, host, port, ssl_context=ssl_context)
         await site.start()
         self._host = host
         self._port = self._runner.addresses[0][1]

@@ -35,10 +35,12 @@ from lupus import (
     LupusConnectionError,
     LupusPanel,
     LupusResponseError,
+    async_fetch_certificate,
 )
 
 from .code import hash_code
 from .const import (
+    CONF_CERTIFICATE,
     CONF_CODE,
     CONF_DEVICE_IDS,
     CONF_HOME1,
@@ -103,10 +105,23 @@ def _loose(host: str) -> str:
 
 
 async def _fingerprint(
-    hass: Any, data: Mapping[str, Any]
-) -> tuple[str | None, list[str]]:
-    """Connect with ``data``; return (error key, sorted device ids)."""
+    hass: Any, data: Mapping[str, Any], *, repin: bool = True
+) -> tuple[str | None, list[str], str | None]:
+    """Connect with ``data``; return (error key, sorted device ids, pinned certificate).
+
+    Without certificate verification the panel's own certificate is pinned (trust on
+    first use) so that later connections accept only it. ``repin`` False keeps the
+    stored one (reauth must not silently trust a new certificate).
+    """
     verify_ssl = data[CONF_VERIFY_SSL]
+    certificate: str | None = None
+    if data[CONF_SSL] and not verify_ssl:
+        certificate = data.get(CONF_CERTIFICATE)
+        if repin or not certificate:
+            try:
+                certificate = await async_fetch_certificate(data[CONF_HOST])
+            except LupusConnectionError:
+                return "cannot_connect", [], None
     client = LupusClient(
         async_get_clientsession(hass, verify_ssl=verify_ssl),
         data[CONF_HOST],
@@ -114,23 +129,24 @@ async def _fingerprint(
         data[CONF_PASSWORD],
         https=data[CONF_SSL],
         verify_ssl=verify_ssl,
+        pinned_certificate=certificate,
     )
     panel = LupusPanel(client)
     try:
         await panel.async_update_fast()
     except LupusAuthenticationError:
-        return "invalid_auth", []
+        return "invalid_auth", [], None
     except LupusConnectionError:
-        return "cannot_connect", []
+        return "cannot_connect", [], None
     except LupusResponseError:
-        return "unknown", []
+        return "unknown", [], None
     except Exception:
         _LOGGER.exception("Unexpected error while testing the connection")
-        return "unknown", []
+        return "unknown", [], None
     finally:
         await panel.async_shutdown()
         await client.logout()
-    return None, sorted(panel.devices)
+    return None, sorted(panel.devices), certificate
 
 
 def _same_panel(stored: list[str], found: list[str]) -> bool:
@@ -179,15 +195,16 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 self._async_abort_entries_match({CONF_HOST: host})
                 data = {**user_input, CONF_HOST: host}
-                error, device_ids = await _fingerprint(self.hass, data)
+                error, device_ids, certificate = await _fingerprint(self.hass, data)
                 if error is not None:
                     errors["base"] = error
                 elif self._is_duplicate(host, device_ids):
                     return self.async_abort(reason="already_configured")
                 else:
+                    pin = {CONF_CERTIFICATE: certificate} if certificate else {}
                     return self.async_create_entry(
                         title="Lupus Electronics XT",
-                        data={**data, CONF_DEVICE_IDS: device_ids},
+                        data={**data, **pin, CONF_DEVICE_IDS: device_ids},
                     )
         return self.async_show_form(
             step_id="user",
@@ -211,15 +228,19 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             data = {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
-            error, device_ids = await _fingerprint(self.hass, data)
+            error, device_ids, certificate = await _fingerprint(
+                self.hass, data, repin=False
+            )
             if error is not None:
                 errors["base"] = error
             elif not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
                 return self.async_abort(reason="wrong_panel")
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
-                )
+                updates = {CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                # Only an entry without a pin gets one; an existing pin never changes here.
+                if certificate and CONF_CERTIFICATE not in entry.data:
+                    updates[CONF_CERTIFICATE] = certificate
+                return self.async_update_reload_and_abort(entry, data_updates=updates)
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=STEP_REAUTH_SCHEMA,
@@ -242,7 +263,7 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
                 updates = {**user_input, CONF_HOST: host}
                 if not updates.get(CONF_PASSWORD):
                     updates[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
-                error, device_ids = await _fingerprint(
+                error, device_ids, certificate = await _fingerprint(
                     self.hass, {**entry.data, **updates}
                 )
                 if error is not None:
@@ -250,6 +271,8 @@ class LupusConfigFlow(ConfigFlow, domain=DOMAIN):
                 elif not _same_panel(entry.data.get(CONF_DEVICE_IDS, []), device_ids):
                     return self.async_abort(reason="wrong_panel")
                 else:
+                    # Reconfigure is the explicit act of trusting the panel's certificate.
+                    updates[CONF_CERTIFICATE] = certificate
                     return self.async_update_reload_and_abort(
                         entry, data_updates=updates
                     )

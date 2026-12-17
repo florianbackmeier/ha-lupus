@@ -171,6 +171,14 @@ class LupusPanel:
         return self._upic_ok
 
     @property
+    def has_fast_devices(self) -> bool:
+        """True when the fast device lists (sensors, power switches) hold any row.
+
+        An empty answer there is more often a failed read than an empty panel.
+        """
+        return bool(self._sensors or self._pss)
+
+    @property
     def slow_errors(self) -> int:
         """Jobs that failed in the last slow cycle."""
         return self._slow_errors

@@ -1727,6 +1727,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
+    { name = "cryptography" },
     { name = "hypothesis" },
     { name = "mutmut" },
     { name = "mypy" },
@@ -1743,6 +1744,7 @@ requires-dist = [{ name = "aiohttp", specifier = ">=3.11" }]
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = ">=7.6" },
+    { name = "cryptography", specifier = ">=45" },
     { name = "hypothesis", specifier = ">=6" },
     { name = "mutmut", specifier = ">=3" },
     { name = "mypy", specifier = ">=1.18" },

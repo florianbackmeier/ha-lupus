@@ -15,6 +15,7 @@ from .exceptions import (
 from .models import LogCategory
 from .panel import LupusPanel, SmsProvider
 from .pending import PendingEvent, PendingKind
+from .tls import async_fetch_certificate, certificate_sha256
 
 __all__ = [
     "LogCategory",
@@ -32,5 +33,7 @@ __all__ = [
     "PendingKind",
     "RawResponse",
     "SmsProvider",
+    "async_fetch_certificate",
+    "certificate_sha256",
     "clean_json_text",
 ]

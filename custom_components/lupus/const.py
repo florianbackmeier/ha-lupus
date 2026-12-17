@@ -23,3 +23,6 @@ DEFAULT_HOME_STATES = {
 MANUFACTURER = "Lupus Electronics"
 
 AUTO_OFF_MAX_MINUTES = 180
+
+# PEM of the panel certificate, pinned when the user trusts a self-signed one.
+CONF_CERTIFICATE = "certificate"

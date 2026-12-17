@@ -38,6 +38,7 @@ dev = [
     "hypothesis>=6",
     "coverage>=7.6",
     "mutmut>=3",
+    "cryptography>=45",
 ]
 
 [tool.hatch.build.targets.wheel]
