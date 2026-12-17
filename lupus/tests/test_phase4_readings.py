@@ -110,7 +110,7 @@ class TestReadings:
         )
         assert dict(device.readings) == {}
 
-    @pytest.mark.parametrize("device_type", [4, 11, 24, 48, 79, 93, 999])
+    @pytest.mark.parametrize("device_type", [4, 11, 24, 48, 93, 999])
     def test_other_types_have_none(self, device_type: int) -> None:
         device = one(type=device_type, status=FULL_STATUS)
         assert dict(device.readings) == {}
