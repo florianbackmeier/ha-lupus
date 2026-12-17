@@ -77,7 +77,7 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
                 identifiers={device_identifier(entry_id, device_id)},
                 name=device.name,
                 manufacturer=MANUFACTURER,
-                model=device.type_name,
+                model=device.type.display_name,
                 sw_version=_text(device.raw.get("ver")),
                 via_device_id=panel_device_id(coordinator.hass, entry_id),
             )

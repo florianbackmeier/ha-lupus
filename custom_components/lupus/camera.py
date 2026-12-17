@@ -78,6 +78,7 @@ class LupusCamera(CoordinatorEntity[LupusSlowCoordinator], CameraEntity):
             identifiers={camera_identifier(entry_id, camera.slot)},
             name=camera.name or f"Camera {camera.slot}",
             manufacturer=MANUFACTURER,
+            model="Camera",
             via_device_id=panel_device_id(coordinator.hass, entry_id),
         )
 

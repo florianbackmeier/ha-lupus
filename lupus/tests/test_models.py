@@ -279,3 +279,11 @@ class TestDeviceRaw:
         device = make_device(raw=source)
         source["sid"] = "changed"
         assert device.raw["sid"] == "dev-1"
+
+
+def test_every_device_type_has_a_display_name() -> None:
+    from lupus.models import DeviceType
+
+    for device_type in DeviceType:
+        assert device_type.display_name
+        assert device_type.display_name[0].isupper()
