@@ -253,3 +253,14 @@ Q2, Q3 and Q7 are answered (D-18, D-15). The rest before Phase 1 ends.
 5. Default mapping of Home1/Home2/Home3 → HA states (device-mapping §1.1): OK?
 6. Should SMS sending be included in v1.0?
 7. GitHub owner name and your codeowner handle (repo name: `ha-lupus`, see D-15).
+
+## D-28 — Phase 4 parity review of the actuators (accepted)
+
+- Power and energy sensors exist for types 48 and 50 only. ioBroker also parses them for
+  24, 53 and 66, but no fixture shows the tokens there; moved to §8 until a capture exists.
+- The Nuki `status` sensor and the door-contact link need a capture and are deferred (§8).
+- OPEN on a lock is sent once and never retried (D-25); ioBroker retries it up to 10 times.
+- Shutter time numbers refuse to write while one of the three times is unknown, because the
+  panel takes all three together and a missing one would be written as 0.
+- Open: cover direction (level 100 = open), the 5–30 °C thermostat range and `turn_time`'s
+  unit are ⚠ VERIFY on hardware.
