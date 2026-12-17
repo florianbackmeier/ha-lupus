@@ -15,7 +15,7 @@ from lupus import (
     LupusOverloadError,
     LupusPanel,
 )
-from lupus.models import Device, LogEntry, PanelStatus
+from lupus.models import Camera, Device, LogEntry, PanelStatus
 
 from .const import CONF_DEVICE_IDS, DOMAIN, FAST_INTERVAL, SLOW_INTERVAL
 
@@ -33,6 +33,9 @@ class PanelSnapshot:
     devices: Mapping[str, Device]
     # Log rows that arrived with this poll (slow coordinator only).
     new_logs: tuple[LogEntry, ...] = ()
+    # Configured camera slots (slow coordinator only); part of the snapshot so that a
+    # camera added or removed notifies its listeners.
+    cameras: tuple[Camera, ...] = ()
 
 
 class _LupusCoordinator(DataUpdateCoordinator[PanelSnapshot]):
@@ -167,4 +170,5 @@ class LupusSlowCoordinator(_LupusCoordinator):
             self.panel.status,
             dict(self.panel.devices),
             tuple(self.panel.new_log_entries),
+            self.panel.cameras,
         )

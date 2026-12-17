@@ -39,7 +39,7 @@ def _text(value: object) -> str | None:
     return str(value) if value not in (None, "") else None
 
 
-def _panel_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
+def panel_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
     # Stable across HA versions: the registry's by-identifier lookups changed in 2026.
     wanted = panel_identifier(entry_id)
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id):
@@ -87,7 +87,7 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
                 manufacturer=MANUFACTURER,
                 model=device.type_name,
                 sw_version=_text(device.raw.get("ver")),
-                via_device_id=_panel_device_id(coordinator.hass, entry_id),
+                via_device_id=panel_device_id(coordinator.hass, entry_id),
             )
 
     @property
