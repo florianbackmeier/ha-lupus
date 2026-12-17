@@ -27,7 +27,7 @@ from lupus.models import Device, DeviceType
 
 from . import LupusConfigEntry
 from .coordinator import LupusFastCoordinator
-from .entity import LupusEntity
+from .entity import LupusEntity, forget_on_remove
 
 PARALLEL_UPDATES = 0
 
@@ -177,7 +177,13 @@ async def async_setup_entry(
         for device_id, device in coordinator.data.devices.items():
             if (device_id, "signal_strength") not in known and device.rssi:
                 known.add((device_id, "signal_strength"))
-                new.append(SignalStrength(coordinator, device_id))
+                new.append(
+                    forget_on_remove(
+                        SignalStrength(coordinator, device_id),
+                        known,
+                        (device_id, "signal_strength"),
+                    )
+                )
             for description in DEVICE_VALUES:
                 if (
                     (device_id, description.key) not in known
@@ -185,16 +191,34 @@ async def async_setup_entry(
                     and description.value(device) is not None
                 ):
                     known.add((device_id, description.key))
-                    new.append(DeviceValueSensor(coordinator, device_id, description))
+                    new.append(
+                        forget_on_remove(
+                            DeviceValueSensor(coordinator, device_id, description),
+                            known,
+                            (device_id, description.key),
+                        )
+                    )
             if (
                 (device_id, "raw_status") not in known
                 and device.type is DeviceType.UNKNOWN
             ):
                 known.add((device_id, "raw_status"))
-                new.append(RawStatus(coordinator, device_id))
+                new.append(
+                    forget_on_remove(
+                        RawStatus(coordinator, device_id),
+                        known,
+                        (device_id, "raw_status"),
+                    )
+                )
             if (device_id, "alarm_reason") not in known and "alarm_status" in device.raw:
                 known.add((device_id, "alarm_reason"))
-                new.append(AlarmReason(coordinator, device_id))
+                new.append(
+                    forget_on_remove(
+                        AlarmReason(coordinator, device_id),
+                        known,
+                        (device_id, "alarm_reason"),
+                    )
+                )
         async_add_entities(new)
 
     add_devices()

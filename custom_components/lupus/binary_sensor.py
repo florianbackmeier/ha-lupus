@@ -15,7 +15,7 @@ from lupus.models import Device, DeviceType, PanelStatus
 
 from . import LupusConfigEntry
 from .coordinator import LupusFastCoordinator
-from .entity import LupusEntity
+from .entity import LupusEntity, forget_on_remove
 
 PARALLEL_UPDATES = 0
 
@@ -171,12 +171,24 @@ async def async_setup_entry(
             ):
                 known.add((device_id, "detector"))
                 if device.type in DETECTOR_CLASSES:
-                    new.append(DetectorSensor(coordinator, device_id))
+                    new.append(
+                        forget_on_remove(
+                            DetectorSensor(coordinator, device_id),
+                            known,
+                            (device_id, "detector"),
+                        )
+                    )
                 if (
                     device.type is DeviceType.DOOR_CONTACT
                     or device.type in ALARM_ONLY_TYPES
                 ):
-                    new.append(AlarmSensor(coordinator, device_id))
+                    new.append(
+                        forget_on_remove(
+                            AlarmSensor(coordinator, device_id),
+                            known,
+                            (device_id, "detector"),
+                        )
+                    )
             for description in DEVICE_FLAGS:
                 field = FIELD_BY_FLAG[description.key]
                 if (
@@ -184,7 +196,13 @@ async def async_setup_entry(
                     and getattr(device, field) is not None
                 ):
                     known.add((device_id, description.key))
-                    new.append(DeviceFlagSensor(coordinator, device_id, description))
+                    new.append(
+                        forget_on_remove(
+                            DeviceFlagSensor(coordinator, device_id, description),
+                            known,
+                            (device_id, description.key),
+                        )
+                    )
         async_add_entities(new)
 
     add_devices()

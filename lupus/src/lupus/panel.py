@@ -129,6 +129,8 @@ class LupusPanel:
         self._new_logs: tuple[LogEntry, ...] = ()
         self._devices: Mapping[str, Device] = MappingProxyType({})
         self._upic_ok = False
+        self._cameras_ok = False
+        self._had_sensors = self._had_pss = False
         self._slow_errors = 0
         self._cursor = 0
         self._fast_lock = asyncio.Lock()
@@ -172,11 +174,19 @@ class LupusPanel:
 
     @property
     def has_fast_devices(self) -> bool:
-        """True when the fast device lists (sensors, power switches) hold any row.
+        """False when a fast device list that once had rows is empty now.
 
-        An empty answer there is more often a failed read than an empty panel.
+        An empty answer there is more often a failed read than an empty panel. A panel
+        that never had rows in a list does not count as failing it.
         """
-        return bool(self._sensors or self._pss)
+        return (bool(self._sensors) or not self._had_sensors) and (
+            bool(self._pss) or not self._had_pss
+        )
+
+    @property
+    def cameras_complete(self) -> bool:
+        """True once the camera list has been read successfully at least once."""
+        return self._cameras_ok
 
     @property
     def slow_errors(self) -> int:
@@ -202,6 +212,8 @@ class LupusPanel:
                     self._no_fast.set()
             self._status = status
             self._sensors, self._pss = sensors, pss
+            self._had_sensors = self._had_sensors or bool(sensors)
+            self._had_pss = self._had_pss or bool(pss)
             self._rebuild()
             self._pending_states.confirm()
             self._pending_states.expire()
@@ -236,6 +248,7 @@ class LupusPanel:
                 cameras = await run(self._client.get_json(CAMERAS))
                 if cameras is not None:
                     self._cameras = parse_cameras(cameras)
+                    self._cameras_ok = True
                 logs = await run(self._client.post_json(LOGS, {"max_count": LOG_ROWS}))
                 self._new_logs = ()
                 if logs is not None:

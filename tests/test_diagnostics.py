@@ -16,7 +16,7 @@ from syrupy.assertion import SnapshotAssertion
 from custom_components.lupus.code import hash_code
 from lupus.testing import FakePanel
 
-from .conftest import PASSWORD, USERNAME
+from .conftest import PASSWORD, USERNAME, entry_data
 from .helpers import FULL, load, log_rows, read_all_forms, registry_entry, set_sensors
 
 CAMERA_URL = "http://camuser:camsecret@192.0.2.55:8080/video.cgi?pw=camsecret"
@@ -420,3 +420,24 @@ async def test_pending_requests_use_the_device_placeholder_not_the_raw_id(
     assert len(others) == 1
     assert re.fullmatch(r"dev-\d+/is_on", others[0])
     assert "syn-15" not in json.dumps(diagnostics)
+
+
+PINNED_PEM = "-----BEGIN CERTIFICATE-----\nMIIBPINNEDPEMBODY0123456789\n-----END CERTIFICATE-----\n"
+
+
+async def test_a_pinned_certificate_is_redacted_and_its_text_appears_nowhere(
+    hass: HomeAssistant, fake_panel: FakePanel
+) -> None:
+    entry = MockConfigEntry(
+        domain="lupus",
+        entry_id="01LUPUSPINNEDENTRY0000000D",
+        data=entry_data(fake_panel.host) | {"certificate": PINNED_PEM},
+    )
+    await load(hass, entry)
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert diagnostics["entry"]["data"]["certificate"] == REDACTED
+    dumped = json.dumps(diagnostics, default=str)
+    assert "PINNEDPEMBODY" not in dumped
+    assert "BEGIN CERTIFICATE" not in dumped

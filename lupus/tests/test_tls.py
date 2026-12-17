@@ -6,7 +6,7 @@ import hashlib
 import re
 import socket
 import ssl
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from tls_helpers import make_certificate, server_context
@@ -131,6 +131,91 @@ async def test_a_client_pinned_to_the_presented_certificate_works(
 
     assert body
     assert tls_panel.request_log
+
+
+@pytest.mark.parametrize(
+    "weak",
+    [
+        pytest.param({"expired": True}, id="expired"),
+        pytest.param({"rsa_bits": 1024}, id="rsa-1024"),
+        pytest.param({"expired": True, "rsa_bits": 1024}, id="expired-rsa-1024"),
+    ],
+)
+async def test_a_pinned_expired_or_weak_certificate_still_works(
+    start_tls: TlsStarter, make_client: ClientFactory, weak: dict[str, Any]
+) -> None:
+    """The pin is an exact byte comparison; there is no chain or validity check."""
+    pair = make_certificate("old-panel", **weak)
+    panel = await start_tls(pair)
+    pinned = await async_fetch_certificate(panel.host)
+    client = make_client(
+        panel.host, https=True, verify_ssl=False, pinned_certificate=pinned
+    )
+
+    assert await client.get_json("/action/panelCondGet")
+    assert normalised(pinned) == normalised(pair[0])
+
+
+@pytest.mark.parametrize(
+    "weak",
+    [
+        pytest.param({"expired": True}, id="expired"),
+        pytest.param({"rsa_bits": 1024}, id="rsa-1024"),
+    ],
+)
+async def test_a_different_certificate_still_fails_against_a_weak_panel(
+    start_tls: TlsStarter,
+    make_client: ClientFactory,
+    other_certificate: tuple[str, str],
+    weak: dict[str, Any],
+) -> None:
+    panel = await start_tls(make_certificate("old-panel", **weak))
+    client = make_client(
+        panel.host,
+        https=True,
+        verify_ssl=False,
+        pinned_certificate=other_certificate[0],
+    )
+
+    with pytest.raises(LupusConnectionError):
+        await client.get_json("/action/panelCondGet")
+
+    assert panel.request_log == []
+
+
+async def test_a_connection_failure_does_not_chain_the_transport_error(
+    tls_panel: FakePanel,
+    make_client: ClientFactory,
+    other_certificate: tuple[str, str],
+) -> None:
+    """aiohttp's error text can carry the host and certificate details."""
+    client = make_client(
+        tls_panel.host,
+        https=True,
+        verify_ssl=False,
+        pinned_certificate=other_certificate[0],
+    )
+
+    with pytest.raises(LupusConnectionError) as error:
+        await client.get_json("/action/panelCondGet")
+
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ is True
+
+
+async def test_a_closed_port_does_not_chain_the_transport_error(
+    make_client: ClientFactory,
+) -> None:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+    client = make_client(host)
+
+    with pytest.raises(LupusConnectionError) as error:
+        await client.get_json("/action/panelCondGet")
+
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ is True
 
 
 async def test_a_client_pinned_to_another_certificate_fails_before_any_request(

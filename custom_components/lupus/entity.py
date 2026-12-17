@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Iterable
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -122,6 +123,12 @@ class LupusEntity(CoordinatorEntity[LupusFastCoordinator]):
         self.coordinator.push()
 
 
+def forget_on_remove[E: Entity, K](entity: E, known: set[K], key: K) -> E:
+    """Let a platform build the entity again once it is removed (device came back)."""
+    entity.async_on_remove(lambda: known.discard(key))
+    return entity
+
+
 @callback
 def async_add_device_entities(
     entry: "LupusConfigEntry",
@@ -138,17 +145,13 @@ def async_add_device_entities(
 
     @callback
     def add() -> None:
-        # A device that left and comes back must get its entities again.
-        known.intersection_update(
-            {k for k in known if k[0] in coordinator.data.devices}
-        )
         new: list[LupusEntity] = []
         for device_id, device in coordinator.data.devices.items():
             for key, factory in build(device_id, device):
                 # Entities are made only for new keys: their constructors scan the registry.
                 if (device_id, key) not in known:
                     known.add((device_id, key))
-                    new.append(factory())
+                    new.append(forget_on_remove(factory(), known, (device_id, key)))
         async_add_entities(new)
 
     add()

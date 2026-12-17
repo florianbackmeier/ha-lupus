@@ -14,7 +14,7 @@
         "data_description": {
           "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
           "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
-          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen."
+          "verify_ssl": "Prüft das HTTPS-Zertifikat des Panels. Ist die Option aus, merkt sich die Integration das Zertifikat, das das Panel beim ersten Mal zeigt, und akzeptiert danach nur dieses; ändert es sich, wird der Fingerabdruck angezeigt."
         }
       },
       "reauth_confirm": {
@@ -37,9 +37,13 @@
         "data_description": {
           "host": "IP-Adresse oder Hostname der Zentrale. Ein Port kann angehängt werden, z. B. 192.0.2.10:8080.",
           "ssl": "Mit HTTPS verbinden. Zentralen nutzen ein selbstsigniertes Zertifikat, deaktiviere daher auch die Zertifikatsprüfung, sofern du kein eigenes installiert hast.",
-          "verify_ssl": "Das HTTPS-Zertifikat der Zentrale prüfen.",
+          "verify_ssl": "Prüft das HTTPS-Zertifikat des Panels. Ist die Option aus, merkt sich die Integration das Zertifikat, das das Panel beim ersten Mal zeigt, und akzeptiert danach nur dieses; ändert es sich, wird der Fingerabdruck angezeigt.",
           "password": "Leer lassen, um das aktuelle Passwort zu behalten."
         }
+      },
+      "confirm_certificate": {
+        "title": "Das Panel zeigt ein anderes Zertifikat",
+        "description": "Das Zertifikat des Panels hat sich geändert. Es wurde noch nichts an das Panel gesendet. Fahre nur fort, wenn du das erwartest, zum Beispiel nach einem Zurücksetzen oder einem neuen Zertifikat, und die Fingerabdrücke unten mit denen im Panel übereinstimmen.\n\nBisher festgelegt: {old}\n\nJetzt angezeigt: {new}"
       }
     },
     "error": {
@@ -749,7 +753,7 @@
   "issues": {
     "no_alarm_code": {
       "title": "Alarmcode festlegen",
-      "description": "Jeder mit Zugriff auf Home Assistant kann die Zentrale scharf- und unscharfschalten, weil die Zentrale über ihre Weboberfläche keinen Code prüft. Lege in den Optionen der Lupus-Integration einen Alarmcode fest, um das Alarmpanel zu schützen."
+      "description": "Jeder mit Zugriff auf Home Assistant kann die Zentrale scharf- und unscharfschalten und ein Nuki-Schloss öffnen, weil die Zentrale über ihre Weboberfläche keinen Code prüft. Lege in den Optionen der Lupus-Integration einen Alarmcode fest, um das Alarmpanel zu schützen."
     },
     "unsupported_device_type": {
       "title": "Nicht unterstützter Lupus-Gerätetyp {type}",

@@ -8,7 +8,7 @@ from lupus.models import LogCategory, LogEntry
 
 from . import LupusConfigEntry
 from .coordinator import LupusFastCoordinator, LupusSlowCoordinator
-from .entity import LupusEntity
+from .entity import LupusEntity, forget_on_remove
 
 PARALLEL_UPDATES = 0
 
@@ -28,7 +28,9 @@ async def async_setup_entry(
     @callback
     def add_devices() -> None:
         new = [
-            DeviceActivity(data.fast, data.slow, device_id)
+            forget_on_remove(
+                DeviceActivity(data.fast, data.slow, device_id), known, device_id
+            )
             for device_id in data.fast.data.devices
             if device_id not in known
         ]

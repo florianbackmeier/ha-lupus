@@ -32,8 +32,11 @@ class StaleDevices:
 
     def update(self, panel: LupusPanel) -> None:
         """Count one successful poll; remove devices missing for ``STALE_POLLS`` polls."""
-        # An empty list means a failed read more often than an empty panel.
-        if not panel.has_fast_devices:
+        # A list that came back empty, or one only the slow cycle fills that has not been
+        # read yet, means a failed read more often than a device that left.
+        if not (
+            panel.has_fast_devices and panel.devices_complete and panel.cameras_complete
+        ):
             return
         registry = dr.async_get(self._hass)
         present = present_identifiers(self._entry_id, panel)
@@ -44,9 +47,7 @@ class StaleDevices:
             seen.add(device.id)
             count = self._missing.get(device.id, 0) + 1
             if count >= STALE_POLLS:
-                registry.async_update_device(
-                    device.id, remove_config_entry_id=self._entry_id
-                )
+                registry.async_remove_device(device.id)
                 seen.discard(device.id)
             else:
                 self._missing[device.id] = count
@@ -57,5 +58,10 @@ class StaleDevices:
 def may_remove(
     entry_id: str, panel: LupusPanel, identifiers: Collection[tuple[str, str]]
 ) -> bool:
-    """A device can be removed by hand only when the panel no longer reports it."""
+    """A device can be removed by hand only when the panel no longer reports it.
+
+    Until the slow lists have been read, a missing device may only be unread.
+    """
+    if not (panel.devices_complete and panel.cameras_complete):
+        return False
     return not set(identifiers) & present_identifiers(entry_id, panel)

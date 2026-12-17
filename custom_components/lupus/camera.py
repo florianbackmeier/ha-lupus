@@ -16,7 +16,7 @@ from lupus.models import Camera
 from . import LupusConfigEntry
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import LupusSlowCoordinator
-from .entity import camera_identifier, panel_device_id, unique_id
+from .entity import camera_identifier, forget_on_remove, panel_device_id, unique_id
 
 PARALLEL_UPDATES = 0
 
@@ -45,12 +45,13 @@ async def async_setup_entry(
 
     @callback
     def add() -> None:
-        known.intersection_update({c.slot for c in coordinator.panel.cameras})
         new = []
         for camera in coordinator.panel.cameras:
             if camera.slot not in known:
                 known.add(camera.slot)
-                new.append(LupusCamera(coordinator, camera))
+                new.append(
+                    forget_on_remove(LupusCamera(coordinator, camera), known, camera.slot)
+                )
         async_add_entities(new)
 
     add()

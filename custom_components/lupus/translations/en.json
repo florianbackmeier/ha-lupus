@@ -14,7 +14,7 @@
         "data_description": {
           "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
-          "verify_ssl": "Check the panel's HTTPS certificate."
+          "verify_ssl": "Check the panel's HTTPS certificate. With this off, the integration pins the certificate the panel shows the first time and accepts only that one afterwards; the fingerprint is shown when it changes."
         }
       },
       "reauth_confirm": {
@@ -37,9 +37,13 @@
         "data_description": {
           "host": "IP address or host name of the panel. A port may be appended, for example 192.0.2.10:8080.",
           "ssl": "Connect with HTTPS. Panels use a self-signed certificate, so also switch off certificate verification unless you installed your own.",
-          "verify_ssl": "Check the panel's HTTPS certificate.",
+          "verify_ssl": "Check the panel's HTTPS certificate. With this off, the integration pins the certificate the panel shows the first time and accepts only that one afterwards; the fingerprint is shown when it changes.",
           "password": "Leave empty to keep the current password."
         }
+      },
+      "confirm_certificate": {
+        "title": "The panel presents a different certificate",
+        "description": "The certificate of the panel changed. Nothing has been sent to it yet. Continue only if you expect this, for example after the panel was reset or got a new certificate, and the fingerprints below are the ones you see in the panel.\n\nPinned until now: {old}\n\nPresented now: {new}"
       }
     },
     "error": {
@@ -749,7 +753,7 @@
   "issues": {
     "no_alarm_code": {
       "title": "Set an alarm code",
-      "description": "Anyone with access to Home Assistant can arm and disarm the panel, because the panel does not check a code over its web interface. Set an alarm code in the options of the Lupus integration to protect the alarm panel."
+      "description": "Anyone with access to Home Assistant can arm and disarm the panel and unlock a Nuki lock, because the panel does not check a code over its web interface. Set an alarm code in the options of the Lupus integration to protect the alarm panel."
     },
     "unsupported_device_type": {
       "title": "Unsupported Lupus device type {type}",
