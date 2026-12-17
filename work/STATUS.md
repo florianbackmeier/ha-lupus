@@ -2,8 +2,8 @@
 
 Cross-session memory. Claude Code updates this at the end of every session. Keep it short.
 
-**Current phase:** 3 — done, gate run, **PENDING OWNER** (`work/gates/phase-3.md`; sign-off only).
-**Last gate:** Phase 2 signed off by the owner ("Start Phase 3").
+**Current phase:** 4 — in progress (Phase 3 signed off by the owner: "Sign off, Phase 4"). Working slice 0 (read-only leftovers).
+**Last gate:** Phase 3 signed off; Phase 2 signed off by the owner ("Start Phase 3").
 
 ## Done in Phase 0
 - Tasks 2–9, 12, 13 (2026-12-15): references, vendored HA guidance, library and integration
