@@ -4,6 +4,7 @@ from . import models, parsers  # noqa: F401
 from .client import LupusClient, RawResponse, clean_json_text
 from .exceptions import (
     LupusAuthenticationError,
+    LupusCameraError,
     LupusCommandError,
     LupusConnectionError,
     LupusError,
@@ -18,6 +19,7 @@ from .pending import PendingEvent, PendingKind
 __all__ = [
     "LogCategory",
     "LupusAuthenticationError",
+    "LupusCameraError",
     "LupusClient",
     "LupusCommandError",
     "LupusConnectionError",
